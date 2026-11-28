@@ -35,7 +35,27 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 | Tes | jest-expo untuk logika murni |
 | Server (Fase 4) | Node + Express 5 + better-sqlite3 + zod di VPS pribadi |
 
-Perintah build/tes ditambahkan di sini setelah proyek Expo dibuat.
+### Perintah
+
+Versi saat ini: **Expo SDK 58**, React Native 0.88, Expo Router (route di `src/app/`). Android package: `com.fahmiburhan.self`.
+
+```bash
+npm run android          # development build + pasang ke HP (expo run:android), butuh JDK 17 + Android SDK
+npm start                # dev server saja (setelah development build terpasang)
+npm run typecheck        # tsc --noEmit
+npm run doctor           # npx expo-doctor
+npx expo install <pkg>   # SELALU pakai ini untuk menambah library (versi cocok dengan SDK)
+npx expo install --check # cek versi library
+```
+
+Jalankan `typecheck` (dan nanti tes) sebelum menyatakan sebuah tugas selesai.
+
+### Aturan Expo
+
+- **Jangan percaya ingatan soal API Expo.** Expo sering mengubah API tiap SDK. Sebelum memakai API Expo/React Native, baca dokumentasi versi yang cocok: `https://docs.expo.dev/versions/v58.0.0/`, atau indeks `https://docs.expo.dev/llms.txt`.
+- Folder `android/` dan `ios/` **dibuat otomatis** (Continuous Native Generation) dan di-ignore git. Jangan diedit manual. Perilaku native diatur lewat `app.json`, config plugin, atau modul lokal di `modules/` (Kotlin untuk `usage-monitor` dan `notif-reader`).
+- Layar hanya di `src/app/`; komponen, hook, dan logika di luar folder itu (`src/components`, `src/lib`, …).
+- Template Expo menyertakan `.claude/settings.json` yang menyalakan plugin `expo@claude-plugins-official`. File itu **tidak** disalin ke repo; nyalakan hanya bila pemilik setuju.
 
 ## UI/UX
 
