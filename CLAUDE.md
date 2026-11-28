@@ -1,0 +1,67 @@
+# CLAUDE.md — self
+
+Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan teguran, catatan shalat dan kebiasaan, tidur, jurnal, muhasabah pekanan, lalu keuangan dan planner Hijriah. Dipakai pemilik sendiri dulu, nanti mungkin dibuka (login Google).
+
+- Kebutuhan lengkap: [docs/PRD.md](docs/PRD.md). Keputusan baru dicatat di §15 PRD, bukan hanya di chat.
+- Mockup tampilan: [docs/mockup/self-mockup.html](docs/mockup/self-mockup.html) (juga dipublikasikan sebagai artifact).
+- Status: **perencanaan**, belum ada kode aplikasi.
+
+## Komunikasi
+
+- Balas dalam **bahasa Indonesia**, sapa pemilik dengan "kamu/-mu".
+- Istilah teknis tetap bahasa Inggris (foreground service, migration, fixture). Di kemunculan pertama: istilah, terjemahan, dan maksudnya dalam satu kalimat.
+- Pemilik kuat di JS/TS dan Node (Express, better-sqlite3), tapi **baru di mobile**. Jelaskan bagian Android/React Native dengan pelan; jangan ajari ulang dasar JS.
+- Beri usulan konkret lalu kerjakan; tanyakan hanya keputusan yang memang milik pemilik.
+
+## Prinsip produk (wajib dicek di setiap fitur)
+
+1. **Muhasabah, bukan gamifikasi**: tanpa skor, nilai, leaderboard, lencana, streak, atau warna vonis merah/hijau. Angka netral.
+2. **Input wajib harian ≤ 1 menit**: otomatis dulu, user mengonfirmasi. Sebisa mungkin catat dari tombol notifikasi.
+3. **Pemaaf**: bisa isi mundur; hari kosong = "tidak tercatat", bukan gagal.
+4. **Local-first & privat**: data di HP; tidak ada data keluar HP sampai Fase 4.
+5. Setiap data harus terhubung ke tujuan atau keputusan.
+
+## Stack
+
+| Bagian | Pilihan |
+|---|---|
+| App | Expo (React Native) + TypeScript, Expo Router, **development build** (bukan Expo Go) |
+| UI | NativeWind (Tailwind untuk RN) |
+| DB | expo-sqlite + Drizzle ORM; semua tabel UUID, `created_at`/`updated_at`/`deleted_at` |
+| Notifikasi | expo-notifications (lokal, kategori tombol aksi, maksimal 3 tombol) |
+| Native | Expo Module Kotlin: `usage-monitor` (UsageStatsManager + foreground service), `notif-reader` (NotificationListenerService + whitelist) |
+| Lain | adhan-js (Kemenag 20°/18°), expo-location (kasar), expo-local-authentication |
+| Tes | jest-expo untuk logika murni |
+| Server (Fase 4) | Node + Express 5 + better-sqlite3 + zod di VPS pribadi |
+
+Perintah build/tes ditambahkan di sini setelah proyek Expo dibuat.
+
+## UI/UX
+
+- Gunakan skill **ui-ux-pro-max** untuk keputusan tampilan (`--stack react-native`, domain `ux`), dan jalankan **Pre-Delivery Checklist** di `references/pro-rules.md` sebelum menyerahkan UI.
+- Arah gaya: **Minimalism** (bersih, fungsional, hierarki tipografi jelas). Hasil skill yang ceria/bernuansa game (claymorphism, warna "streak") **ditolak** karena bertentangan dengan prinsip muhasabah.
+- Palet "biru subuh" dari mockup, sebagai token semantik (light + dark): `bg #EEF1F5`, `surface #FFFFFF`, `ink #17212C`, `muted #56636F`, `line #D6DDE6`, `accent #3552A0`, `dawn #94600F` (aksen fajar, hemat: waktu shalat yang sudah masuk, hiburan). Nilai dark ada di mockup. Jangan menulis hex langsung di komponen.
+- Font: **Plus Jakarta Sans** untuk UI; **Amiri** untuk teks Arab (judul kitab, kutipan) dengan `writingDirection: 'rtl'`.
+- Ikon: satu keluarga outline (lucide-react-native), stroke konsisten, **tanpa emoji** sebagai ikon.
+- Target sentuh ≥ 48dp (pakai `hitSlop` bila ikon kecil), `Pressable` dengan ripple/opacity, teks minimal 12sp, hormati font besar sistem dan reduced motion.
+- Menu bawah 5 tab melayang (tidak menempel ke tepi): Beranda, Catatan, Rencana, Keuangan, Muhasabah. Aturan dibuka dari ikon roda gigi di Beranda.
+- Hormati safe area (status bar, gesture bar), dan uji di light + dark.
+
+## Privasi (wajib)
+
+- Notification listener hanya memproses package di whitelist (BSI, wondr by BNI, DANA). Selain itu langsung diabaikan, tidak disimpan, tidak di-log.
+- **Kebiasaan tersamar dan jurnal** tidak boleh tampil di notifikasi, notifikasi status, layar terkunci, atau log.
+- Jangan pernah me-log isi notifikasi, jurnal, nominal transaksi, atau lokasi ke console/logcat di build rilis.
+- Host/domain VPS dan data pribadi tidak ditulis ke repo.
+
+## Android / Samsung
+
+- HP uji utama **Samsung (One UI)**, yang agresif menidurkan aplikasi. Setiap fitur background diuji di HP asli, termasuk setelah layar mati lama dan setelah restart.
+- Onboarding harus mengecek: Usage access, Notification access, izin notifikasi, lokasi kasar, dan "Never sleeping apps".
+- Aplikasi harus mendeteksi celah data (service mati) dan menampilkannya jujur sebagai "tidak tercatat".
+
+## Cara kerja
+
+- Logika murni (penggabungan sesi, estimasi tidur, periode Hijriah, parser notif bank) dipisah dari UI dan dites dulu. Parser bank diuji dengan fixture dari sampel nyata (isi pribadinya disamarkan).
+- Laporkan jujur apa yang belum teruji, terutama yang hanya bisa dicek di HP asli.
+- `git push` hanya atas permintaan pemilik.
