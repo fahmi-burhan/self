@@ -5,7 +5,7 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 - Kebutuhan lengkap: [docs/PRD.md](docs/PRD.md). Keputusan baru dicatat di §15 PRD, bukan hanya di chat.
 - Mockup tampilan: [docs/mockup/self-mockup.html](docs/mockup/self-mockup.html) (juga dipublikasikan sebagai artifact).
 - Rencana pembangunan: [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md). Kerjakan per milestone sesuai urutan; centang Status hanya setelah pemilik mencobanya di HP.
-- Status: **perencanaan selesai**, berikutnya M0 (lingkungan kerja). Belum ada kode aplikasi.
+- Status: **M0 selesai** (2026-11-28): development build terpasang di Galaxy A06 dan fast refresh jalan. Berikutnya **M1** (spike pemantau aplikasi).
 
 ## Komunikasi
 
@@ -49,6 +49,23 @@ npx expo install --check # cek versi library
 ```
 
 Jalankan `typecheck` (dan nanti tes) sebelum menyatakan sebuah tugas selesai.
+
+### Lingkungan build Windows (sudah dipasang 2026-11-28)
+
+Nama pengguna Windows mengandung spasi ("Fahmi Burhan"), dan itu memicu tiga masalah build. Perbaikannya:
+
+| Masalah | Perbaikan |
+|---|---|
+| Gradle: `Unable to establish loopback connection` (socket JDK di TEMP berpath pendek `FAHMIB~1`) | Variabel user `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\jdk-tmp` |
+| NDK gagal link `libc++` (spasi di path SDK) | Junction `C:\Android\Sdk` → SDK asli; `ANDROID_HOME=C:\Android\Sdk` |
+| ninja: `Filename longer than 260 characters` (CMake 3.22.1) | `android/local.properties` berisi `cmake.dir=C\:\\Android\\Sdk\\cmake\\3.31.6` |
+
+- `android/local.properties` ikut hilang bila `android/` dibuat ulang (`expo prebuild --clean`). Isi lagi dengan `sdk.dir=C\:\\Android\\Sdk` dan `cmake.dir=...3.31.6`. Nanti ini perlu dijadikan config plugin agar permanen.
+- Saat Claude menjalankan Gradle, perintahnya perlu berjalan di luar sandbox (socket lokal diblokir sandbox).
+- **Dev server (Metro) dijalankan di Terminal panel pemilik** (`npm.cmd start`), bukan sebagai proses latar belakang Claude. Metro yang dijalankan Claude di latar belakang tidak menangkap perubahan file, sehingga fast refresh tidak jalan.
+- PowerShell pemilik memblokir skrip `.ps1` (execution policy), jadi pakai **`npm.cmd`** / **`npx.cmd`**, bukan `npm` / `npx`.
+- Sebelum membuka aplikasi: `adb reverse tcp:8081 tcp:8081`.
+- Build cepat untuk HP saja: tambahkan `-PreactNativeArchitectures=arm64-v8a`. HP uji adalah Galaxy A06 (SM-A065F, arm64). Di HP ini **Auto Blocker** Samsung harus mengizinkan perintah lewat kabel USB agar adb bisa terhubung.
 
 ### Aturan Expo
 

@@ -13,7 +13,7 @@
 
 | Milestone | Isi | Status |
 |---|---|---|
-| M0 | Lingkungan kerja + aplikasi pertama terpasang di HP | ☐ |
+| M0 | Lingkungan kerja + aplikasi pertama terpasang di HP | ☑ 2026-11-28 |
 | M1 | **Spike** pemantau aplikasi (modul Kotlin) | ☐ |
 | M2 | Kerangka aplikasi: navigasi, tema, kunci sidik jari | ☐ |
 | M3 | Database lokal + linimasa Catatan | ☐ |

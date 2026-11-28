@@ -14,7 +14,7 @@ export default function HomeScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.center}>
         <Text style={[styles.title, { color: c.ink }]}>Halo, self</Text>
-        <Text style={[styles.sub, { color: c.muted }]}>M0 · development build pertama</Text>
+        <Text style={[styles.sub, { color: c.muted }]}>M0 · fast refresh berhasil</Text>
         <Text style={[styles.hint, { color: c.accent }]}>Ubah teks ini di src/app/index.tsx</Text>
       </View>
     </SafeAreaView>
