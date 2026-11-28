@@ -4,7 +4,8 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 
 - Kebutuhan lengkap: [docs/PRD.md](docs/PRD.md). Keputusan baru dicatat di §15 PRD, bukan hanya di chat.
 - Mockup tampilan: [docs/mockup/self-mockup.html](docs/mockup/self-mockup.html) (juga dipublikasikan sebagai artifact).
-- Status: **perencanaan**, belum ada kode aplikasi.
+- Rencana pembangunan: [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md). Kerjakan per milestone sesuai urutan; centang Status hanya setelah pemilik mencobanya di HP.
+- Status: **perencanaan selesai**, berikutnya M0 (lingkungan kerja). Belum ada kode aplikasi.
 
 ## Komunikasi
 
@@ -39,12 +40,14 @@ Perintah build/tes ditambahkan di sini setelah proyek Expo dibuat.
 ## UI/UX
 
 - Gunakan skill **ui-ux-pro-max** untuk keputusan tampilan (`--stack react-native`, domain `ux`), dan jalankan **Pre-Delivery Checklist** di `references/pro-rules.md` sebelum menyerahkan UI.
-- Arah gaya: **Minimalism** (bersih, fungsional, hierarki tipografi jelas). Hasil skill yang ceria/bernuansa game (claymorphism, warna "streak") **ditolak** karena bertentangan dengan prinsip muhasabah.
+- Arah gaya: **Minimalism + unsur Ubin** (dipilih pemilik 2026-11-28). Dasarnya Minimalism (bersih, fungsional, hierarki tipografi jelas). Dari opsi Ubin diambil: menu bawah **ikon saja** (tab aktif = latar `ink` penuh), Beranda berupa **ubin bento** 2 kolom dengan angka besar, **garis hari** 24 jam di Catatan, dan **heatmap** di Muhasabah. Streak, lencana, dan pencapaian tetap tidak dipakai. Perbandingan opsi ada di [docs/mockup/self-opsi-gaya.html](docs/mockup/self-opsi-gaya.html).
+- Menu ikon saja wajib punya `accessibilityLabel` per tab (dibacakan pembaca layar) dan ikon yang mudah dikenali.
 - Palet "biru subuh" dari mockup, sebagai token semantik (light + dark): `bg #EEF1F5`, `surface #FFFFFF`, `ink #17212C`, `muted #56636F`, `line #D6DDE6`, `accent #3552A0`, `dawn #94600F` (aksen fajar, hemat: waktu shalat yang sudah masuk, hiburan). Nilai dark ada di mockup. Jangan menulis hex langsung di komponen.
 - Font: **Plus Jakarta Sans** untuk UI; **Amiri** untuk teks Arab (judul kitab, kutipan) dengan `writingDirection: 'rtl'`.
 - Ikon: satu keluarga outline (lucide-react-native), stroke konsisten, **tanpa emoji** sebagai ikon.
 - Target sentuh ≥ 48dp (pakai `hitSlop` bila ikon kecil), `Pressable` dengan ripple/opacity, teks minimal 12sp, hormati font besar sistem dan reduced motion.
-- Menu bawah 5 tab melayang (tidak menempel ke tepi): Beranda, Catatan, Rencana, Keuangan, Muhasabah. Aturan dibuka dari ikon roda gigi di Beranda.
+- Menu bawah 5 tab melayang (tidak menempel ke tepi), ikon saja: Beranda, Catatan, Rencana, Keuangan, Muhasabah. Aturan dibuka dari ikon roda gigi di Beranda.
+- Warna kategori dipakai hemat, sebagai titik kecil atau segmen: shalat = `accent`, hiburan = `dawn`, tidur = `ink`, kebiasaan = `accent` pudar.
 - Hormati safe area (status bar, gesture bar), dan uji di light + dark.
 
 ## Privasi (wajib)

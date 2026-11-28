@@ -75,20 +75,43 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .screen { flex: 1; overflow-y: auto; padding: 4px 16px 16px; display: grid; gap: 14px; align-content: start; }
 
 /* Menu bawah melayang: tidak menempel ke tepi kiri, kanan, dan bawah */
+/* Ikon saja (unsur Ubin): tab aktif memakai latar ink penuh */
 .nav {
-  margin: 0 12px 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 6px;
+  margin: 0 16px 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 6px;
   box-shadow: 0 10px 28px -14px rgba(0,0,0,.35);
 }
 .nav button {
-  border: 0; background: none; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px;
-  font-size: .68rem; font-weight: 600; color: var(--muted); border-radius: 18px; transition: background-color .15s;
+  border: 0; background: none; min-height: 48px; display: grid; place-items: center;
+  color: var(--muted); border-radius: 16px; transition: background-color .15s, color .15s;
 }
 .nav button:active { background: var(--press); }
 .nav button svg { width: 22px; height: 22px; }
-.nav .pill { padding: 3px 14px; border-radius: 99px; display: grid; place-items: center; transition: background-color .15s; }
-.nav button[aria-current="page"] { color: var(--accent); }
-.nav button[aria-current="page"] .pill { background: var(--accent-soft); }
+.nav button[aria-current="page"] { background: var(--ink); color: var(--bg); }
+
+/* Ubin bento */
+.bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tile.w2 { grid-column: span 2; }
+.tile.niat { background: var(--accent-soft); border-color: transparent; }
+button.tile { text-align: left; transition: background-color .15s; }
+button.tile:active { background: var(--press); }
+.kk { font-size: .7rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.kk i { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+.big { font-size: 1.7rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.big small { font-size: .78rem; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-right: 3px; }
+.tile .sm { font-size: .76rem; color: var(--muted); }
+.strip { position: relative; height: 22px; border-radius: 7px; overflow: hidden; background: var(--surface-2); }
+.strip .sg { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.strip .k-habit { background: var(--accent); opacity: .4; border: 0; }
+.strip .now { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--warn); }
+.axis { display: flex; justify-content: space-between; font-size: .68rem; color: var(--muted); }
+.heat { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: 3px; }
+.heat span { aspect-ratio: 1; border-radius: 3px; background: var(--line); }
+.heat span.l3 { background: var(--accent); }
+.heat span.l2 { background: var(--accent); opacity: .55; }
+.heat span.l1 { background: var(--accent); opacity: .25; }
+.heat span.ln { background: transparent; border: 1px dashed var(--line); }
 
 /* ---------- Komponen layar ---------- */
 .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; min-width: 0; }
@@ -289,7 +312,7 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
   <header class="intro">
     <span class="tag">Mockup · data contoh</span>
     <h1>self, aplikasi muhasabah harian</h1>
-    <p>Tampilan dasar untuk dicoba: beranda, catatan dan jurnal, rencana Hijriah, keuangan, dan muhasabah pekanan. Ikon roda gigi di beranda membuka Aturan. Panel di samping mensimulasikan notifikasi yang di HP asli muncul sendiri. Semua angka, jadwal, dan lokasi hanya contoh.</p>
+    <p>Gaya final: Minimalism dengan unsur Ubin (menu bawah ikon saja, beranda berupa ubin, garis hari, heatmap). Tampilan dasar untuk dicoba: beranda, catatan dan jurnal, rencana Hijriah, keuangan, dan muhasabah pekanan. Ikon roda gigi di beranda membuka Aturan. Panel di samping mensimulasikan notifikasi yang di HP asli muncul sendiri. Semua angka, jadwal, dan lokasi hanya contoh.</p>
   </header>
 
   <div class="stage">
@@ -408,6 +431,7 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
   const dotTime = (v) => (v || '').replace(':', '.');
   const colonTime = (v) => (v || '').replace('.', ':');
   const habit = (id) => HABITS.find((h) => h.id === id) || { n: id };
+  const bigTime = (m) => (m >= 60 ? `${Math.floor(m / 60)}<small>j</small>${m % 60}<small>m</small>` : `${m}<small>mnt</small>`);
 
   let toastTimer;
   function toast(msg) {
@@ -472,34 +496,36 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
       return `<button class="pr ${cls}" data-act="logPrayer" data-id="${p.id}" aria-label="${p.n} ${p.t}, ${st}"><span class="n">${p.n}</span><span class="t num">${r ? r.at : p.t}</span><span class="s">${st}</span></button>`;
     }).join('');
     const unl = t.unl.length
-      ? `<div class="unl"><span class="small"><b>${t.unl.length} sesi belum diberi niat</b></span>${t.unl.map((x) => `
+      ? `<div class="unl" style="border-top:0;padding-top:0"><span class="kk">Untuk apa sesi ini?</span>${t.unl.map((x) => `
         <div class="unl-item"><span class="small num"><b>${x.app}</b> <span class="muted">${x.s}–${x.e} · ${fmt(x.m)}</span></span>
         <div class="chips">${['belajar', 'hiburan', 'lainnya'].map((l) => `<button class="chip" data-act="label" data-id="${x.id}" data-l="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div></div>`).join('')}</div>`
       : '<span class="small muted">Semua sesi sudah diberi niat.</span>';
 
+    const jr = S.journal.hari;
     return `
       ${head('Sabtu, 28 November', '±17 Jumadil Akhir 1448 H · Bogor (lokasi saat ini)', `<button class="iconbtn" data-act="go" data-to="aturan" aria-label="Aturan">${IC.gear}</button>`)}
       ${banners}
-      <section class="card niat"><h3>Niat pekan ini</h3><p>${esc(S.niat)}</p></section>
-      <section class="card">
-        <h3>Shalat hari ini</h3>
-        ${np ? `<div class="next"><b>${np.p.n}</b><span class="num muted">${np.p.t}</span>${np.due ? '<span class="badge">sudah masuk</span>' : '<span class="muted small">berikutnya</span>'}</div>` : ''}
-        <div class="prayers">${chips}</div>
-        <span class="small muted">Biasanya dicatat dari notifikasi. Ketuk untuk mencatat manual.</span>
-      </section>
-      <section class="card">
-        <div class="row"><h3>Layar hari ini</h3><span class="small muted num">s.d. ${NOW}</span></div>
-        <div class="bar" role="img" aria-label="Hiburan ${fmt(t.h)}, belajar ${fmt(t.b)}, belum diberi niat ${fmt(t.u)}">
-          <span class="seg-h" style="width:${t.h / total * 100}%"></span><span class="seg-b" style="width:${t.b / total * 100}%"></span><span class="seg-u" style="width:${t.u / total * 100}%"></span>
-        </div>
-        <div class="legend num"><span><i class="seg-h"></i>Hiburan ${fmt(t.h)}</span><span><i class="seg-b"></i>Belajar ${fmt(t.b)}</span>${t.u ? `<span><i class="seg-u"></i>Belum diberi niat ${fmt(t.u)}</span>` : ''}</div>
-        ${unl}
-      </section>
-      <section class="card">
-        <h3>Catat cepat</h3>
-        <div class="chips">${HABITS.map((h) => `<button class="chip" data-act="habit" data-id="${h.id}">${h.hidden ? IC.lock : ''}${h.n}</button>`).join('')}<button class="chip add" data-act="habit" data-id="">${IC.plus}Lainnya</button></div>
-        <span class="small muted">Bisa diisi mundur, termasuk untuk kemarin.</span>
-      </section>`;
+      <div class="bento">
+        <section class="tile w2 niat"><span class="kk">Niat pekan ini</span><p>${esc(S.niat)}</p></section>
+        <section class="tile w2">
+          <div class="row"><span class="kk"><i style="background:var(--accent)"></i>Shalat</span>
+            ${np ? `<span class="small num"><b>${np.p.n}</b> <span class="muted">${np.p.t}</span> ${np.due ? '<span class="badge">sudah masuk</span>' : '<span class="muted">berikutnya</span>'}</span>` : ''}</div>
+          <div class="prayers">${chips}</div>
+        </section>
+        <section class="tile"><span class="kk"><i style="background:var(--dawn-bar)"></i>Hiburan</span><span class="big num">${bigTime(t.h)}</span>
+          <div class="bar" role="img" aria-label="Hiburan ${fmt(t.h)}, belajar ${fmt(t.b)}, belum diberi niat ${fmt(t.u)}"><span class="seg-h" style="width:${t.h / total * 100}%"></span><span class="seg-b" style="width:${t.b / total * 100}%"></span><span class="seg-u" style="width:${t.u / total * 100}%"></span></div>
+          <span class="sm num">belajar ${fmt(t.b)}</span></section>
+        <section class="tile"><span class="kk"><i style="background:var(--ink)"></i>Tidur</span><span class="big num">5<small>j</small>10<small>m</small></span><span class="sm num">22.48 – 03.58 · terkonfirmasi</span></section>
+        <button class="tile" data-act="go" data-to="catatan"><span class="kk"><i style="background:var(--accent);opacity:.45"></i>Jurnal</span>
+          <span style="font-weight:600;font-size:.88rem">${jr ? esc(jr.slice(0, 48)) + (jr.length > 48 ? '…' : '') : 'Belum ditulis'}</span><span class="sm">${jr ? 'ketuk untuk membuka' : 'pengingat ba\'da Isya'}</span></button>
+        <section class="tile"><span class="kk"><i style="background:var(--muted)"></i>Tanpa niat</span><span class="big num">${t.unl.length}<small>sesi</small></span><span class="sm num">${t.u ? fmt(t.u) + ' belum diberi niat' : 'semua sudah diberi niat'}</span></section>
+        ${t.unl.length ? `<section class="tile w2">${unl}</section>` : ''}
+        <section class="tile w2">
+          <span class="kk">Catat cepat</span>
+          <div class="chips">${HABITS.map((h) => `<button class="chip" data-act="habit" data-id="${h.id}">${h.hidden ? IC.lock : ''}${h.n}</button>`).join('')}<button class="chip add" data-act="habit" data-id="">${IC.plus}Lainnya</button></div>
+          <span class="small muted">Bisa diisi mundur, termasuk untuk kemarin.</span>
+        </section>
+      </div>`;
   }
 
   // ---------- Catatan + jurnal ----------
@@ -517,7 +543,22 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
     S.sessions.forEach((x) => items.push({ t: x.s, title: x.app, meta: `${x.s}–${x.e} · ${fmt(x.m)} · ${x.label || 'belum diberi niat'}`, k: 'app' }));
     S.habits.hari.forEach((x) => items.push(fromHabit(x)));
     items.sort((a, b) => toMin(a.t) - toMin(b.t));
-    return [{ t: '22.48', title: 'Tidur malam', meta: 'Sejak kemarin 22.48 · bangun 03.58 · 5 j 10 mnt · terkonfirmasi', k: 'tidur' }, ...items];
+    return [{ t: '22.48', title: 'Tidur malam', meta: 'Sejak kemarin 22.48 · bangun 03.58 · 5 j 10 mnt · terkonfirmasi', k: 'tidur', first: true }, ...items];
+  }
+
+  // Garis hari 24 jam (unsur Ubin)
+  function dayStrip(items, showNow) {
+    const segs = items.map((it) => {
+      let s, e;
+      if (it.first) { s = 0; e = toMin('03.58'); }
+      else {
+        const m = /(\d\d\.\d\d)–(\d\d\.\d\d)/.exec(it.meta);
+        if (m) { s = toMin(m[1]); e = toMin(m[2]); } else { s = toMin(it.t); e = s + 10; }
+      }
+      return `<span class="sg k-${it.k}" style="left:${s / 1440 * 100}%;width:${Math.max(e - s, 8) / 1440 * 100}%"></span>`;
+    }).join('');
+    return `<div class="strip" role="img" aria-label="Garis hari 24 jam">${segs}${showNow ? `<span class="now" style="left:${toMin(NOW) / 1440 * 100}%"></span>` : ''}</div>
+      <div class="axis num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
   }
 
   function viewCatatan() {
@@ -539,6 +580,7 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
       </section>
       <section class="card">
         <div class="row"><h3>Linimasa</h3><button class="chip add" data-act="habit" data-id="">${IC.plus}Tambah</button></div>
+        ${dayStrip(items, S.day === 'hari')}
         <div class="tl">${items.map((it) => `
           <div class="tl-item"><span class="tt num">${it.t}</span><span class="dot k-${it.k}"></span>
           <div class="body"><div class="ti">${it.lock ? IC.lock : ''}${esc(it.title)}</div><div class="me num">${it.ar ? `<span class="ar" lang="ar" dir="rtl">${it.ar}</span> · ` : ''}${esc(it.meta)}</div></div></div>`).join('')}
@@ -635,6 +677,18 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
       <span class="small muted">Dibaca dari notifikasi BSI, wondr by BNI, dan DANA. Top-up antar akun sendiri tidak dihitung dua kali.</span>`;
   }
 
+  // Heatmap Subuh 12 pekan: 11 pekan contoh + pekan berjalan dari WEEK
+  function subuhHeat() {
+    const lv = { mj: 'l3', j: 'l2', s: 'l1', x: '', n: 'ln' };
+    let seed = 11, out = '';
+    for (let i = 0; i < 77; i++) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const r = seed / 233280 + i / 77 * 0.35;
+      out += `<span class="${r > 0.95 ? 'l3' : r > 0.7 ? 'l2' : r > 0.45 ? 'l1' : ''}"></span>`;
+    }
+    return out + WEEK.subuh.map((v) => `<span class="${lv[v]}"></span>`).join('');
+  }
+
   // ---------- Muhasabah ----------
   function viewMuhasabah() {
     const cnt = { mj: 0, j: 0, s: 0, x: 0 };
@@ -653,6 +707,11 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
           <span><i class="m-mj"></i>Masjid · jamaah ${cnt.mj}</span><span><i class="m-j"></i>Jamaah ${cnt.j}</span>
           <span><i class="m-s"></i>Sendiri ${cnt.s}</span><span><i class="m-x"></i>Tidak tercatat ${cnt.x}</span>
         </div>
+      </section>
+      <section class="card">
+        <div class="row"><h3>Subuh · 12 pekan</h3><span class="small muted">Sen–Ahd per kolom</span></div>
+        <div class="heat" role="img" aria-label="Heatmap Subuh 12 pekan terakhir">${subuhHeat()}</div>
+        <div class="keys"><span><i class="m-mj" style="border-radius:3px"></i>Masjid · jamaah</span><span><i class="m-mj" style="border-radius:3px;opacity:.55"></i>Jamaah</span><span><i class="m-mj" style="border-radius:3px;opacity:.25"></i>Sendiri</span><span><i class="m-mj" style="border-radius:3px;background:var(--line)"></i>Tidak tercatat</span></div>
       </section>
       <section class="card">
         <h3>Layar</h3>
@@ -743,7 +802,7 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
   function render() {
     $('#screen').innerHTML = VIEWS[S.tab]();
     const navTab = S.tab === 'aturan' ? 'beranda' : S.tab;
-    $('#nav').innerHTML = TABS.map((t) => `<button data-tab="${t.id}" ${navTab === t.id ? 'aria-current="page"' : ''}><span class="pill">${IC[t.ic]}</span>${t.n}</button>`).join('');
+    $('#nav').innerHTML = TABS.map((t) => `<button data-tab="${t.id}" aria-label="${t.n}" title="${t.n}" ${navTab === t.id ? 'aria-current="page"' : ''}>${IC[t.ic]}</button>`).join('');
     const t = screenTotals(), np = nextPrayer();
     $('#persist').innerHTML = `<b>self · ${S.obs ? 'mode observasi' : 'pemantauan aktif'}</b><span class="num">Hiburan hari ini ${fmt(t.h)}${np ? ` · ${np.p.n} ${np.p.t}` : ''}</span>`;
   }

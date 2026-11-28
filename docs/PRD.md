@@ -218,7 +218,7 @@ Aplikasi menampilkan peringatan di beranda bila salah satu izin dicabut atau ser
 |---|---|---|
 | Aplikasi | **Expo (React Native) + TypeScript**, Expo Router | Basis pemilik JS/TS; satu bahasa untuk app, web, dan server |
 | Build | **Development build** (`npx expo run:android`), bukan Expo Go | Modul native tidak bisa jalan di Expo Go |
-| UI | **NativeWind** (Tailwind untuk React Native), gaya **Minimalism** | Pemilik sudah terbiasa Tailwind; arah UI dari skill ui-ux-pro-max |
+| UI | **NativeWind** (Tailwind untuk React Native), gaya **Minimalism + Ubin** | Pemilik sudah terbiasa Tailwind; arah UI dari skill ui-ux-pro-max |
 | DB di HP | **expo-sqlite** + **Drizzle ORM** (migration + tipe) | SQLite bawaan Android; skema bisa dipakai ulang di server |
 | Notifikasi | **expo-notifications** (notifikasi lokal + kategori tombol aksi) | Tanpa server |
 | Lokasi | **expo-location** (akurasi kasar) | Jadwal shalat |
@@ -318,3 +318,4 @@ Belum ada. Semua pertanyaan gelombang pertama dan kedua sudah dijawab (lihat §1
 | 2026-11-28 | Kunci sidik jari aktif sejak awal |
 | 2026-11-28 | Teguran hiburan tetap tiap 5 menit, jarak tidak diperpanjang |
 | 2026-11-28 | PRD v0.2 disetujui pemilik |
+| 2026-11-28 | Gaya final: Minimalism + unsur Ubin (menu bawah ikon saja, ubin bento di Beranda, garis hari, heatmap). Tanpa streak; prinsip §2.1 tetap |
