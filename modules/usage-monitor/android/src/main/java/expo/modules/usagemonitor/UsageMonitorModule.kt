@@ -1,0 +1,83 @@
+package expo.modules.usagemonitor
+
+import android.app.AppOpsManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.os.Process
+import android.provider.Settings
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+class UsageMonitorModule : Module() {
+  private val context: Context
+    get() = appContext.reactContext?.applicationContext
+      ?: throw IllegalStateException("React context tidak tersedia")
+
+  private fun openSettings(intent: Intent) {
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  }
+
+  @Suppress("DEPRECATION")
+  private fun hasUsageAccess(): Boolean {
+    val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+    val mode = if (Build.VERSION.SDK_INT >= 29) {
+      ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+    } else {
+      ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+    }
+    return mode == AppOpsManager.MODE_ALLOWED
+  }
+
+  override fun definition() = ModuleDefinition {
+    Name("UsageMonitor")
+
+    Function("hasUsageAccess") { hasUsageAccess() }
+
+    Function("openUsageAccessSettings") {
+      openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
+
+    Function("isIgnoringBatteryOptimizations") {
+      val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+      pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    Function("openAppSettings") {
+      openSettings(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+      )
+    }
+
+    Function("start") { thresholdSec: Int ->
+      val prefs = Prefs(context)
+      prefs.enabled = true
+      prefs.thresholdSec = thresholdSec
+      MonitorService.start(context, "manual")
+    }
+
+    Function("stop") {
+      Prefs(context).enabled = false
+      context.stopService(Intent(context, MonitorService::class.java))
+    }
+
+    Function("getStatus") {
+      val prefs = Prefs(context)
+      val cur = prefs.current
+      mapOf(
+        "running" to MonitorService.running,
+        "enabled" to prefs.enabled,
+        "thresholdSec" to prefs.thresholdSec,
+        "lastTick" to prefs.lastTick.toDouble(),
+        "currentApp" to (if (cur != null && cur in TARGETS) label(cur) else null),
+        "since" to prefs.since.toDouble(),
+      )
+    }
+
+    Function("getLog") { limit: Int -> MonitorLog.tail(context, limit) }
+
+    Function("clearLog") { MonitorLog.clear(context) }
+  }
+}
