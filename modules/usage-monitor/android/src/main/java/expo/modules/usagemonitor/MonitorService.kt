@@ -18,9 +18,10 @@ import android.os.Looper
 class MonitorService : Service() {
   companion object {
     private const val TICK_MS = 15_000L
-    private const val MAX_BACKFILL_MS = 60 * 60_000L // paling jauh membaca 1 jam ke belakang
-    private const val GAP_MS = 2 * 60_000L // jeda tick > 2 menit = service sempat mati
+    private const val MAX_BACKFILL_MS = 24 * 60 * 60_000L // riwayat disusul paling jauh 24 jam
+    private const val GAP_MS = 2 * 60_000L // jeda antar-cek > 2 menit dicatat
     private const val MIN_SESSION_MS = 5_000L
+    private const val PIP_CONFIRM_MS = 3_000L // target masih tampil 3 detik setelah app lain di depan = jendela kecil
     private const val HEARTBEAT_EVERY = 20 // 20 × 15 detik = 5 menit
     const val EXTRA_REASON = "reason"
 
@@ -84,21 +85,37 @@ class MonitorService : Service() {
     val now = System.currentTimeMillis()
 
     if (prefs.lastTick > 0 && now - prefs.lastTick > GAP_MS) {
-      MonitorLog.append(this, "GAP ${hm(prefs.lastTick)} → ${hm(now)} (service tidak berjalan)")
+      if (ticks > 0) {
+        // Proses tetap hidup; jadwal cek tertunda karena CPU tidur. Kejadian disusul dari riwayat Android.
+        MonitorLog.append(this, "TUNDA ${hm(prefs.lastTick)} → ${hm(now)} (HP tidur, riwayat disusul)")
+      } else {
+        MonitorLog.append(this, "GAP ${hm(prefs.lastTick)} → ${hm(now)} (pemantau sempat mati)")
+      }
     }
 
     var from = prefs.lastQuery
     if (from <= 0L || now - from > MAX_BACKFILL_MS) from = now - TICK_MS
 
+    // Sesi aplikasi target dihitung selama activity-nya masih tampil:
+    // dari ACTIVITY_RESUMED sampai semua activity-nya ACTIVITY_STOPPED.
+    // Jendela kecil (PiP) membuat activity hanya PAUSED, tidak STOPPED, jadi tetap terhitung.
     var current = prefs.current
     var since = prefs.since
     var alerted = prefs.alerted
+    val visible = prefs.visible.toMutableSet()
+    var otherSince = prefs.otherSince
+    var pip = prefs.pip
 
     fun endSession(t: Long) {
-      val c = current ?: return
-      if (c in TARGETS && t - since >= MIN_SESSION_MS) {
-        MonitorLog.append(this, "SESSION ${label(c)} ${hm(since)}–${hm(t)} ${(t - since) / 1000}s")
+      val c = current
+      if (c != null && c in TARGETS && t - since >= MIN_SESSION_MS) {
+        val note = if (pip) " (termasuk jendela kecil)" else ""
+        MonitorLog.append(this, "SESSION ${label(c)} ${hm(since)}–${hm(t)} ${(t - since) / 1000}s$note")
       }
+      current = null
+      visible.clear()
+      otherSince = 0L
+      pip = false
     }
 
     val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
@@ -106,33 +123,51 @@ class MonitorService : Service() {
     val e = UsageEvents.Event()
     while (events.hasNextEvent()) {
       events.getNextEvent(e)
+      val pkg = e.packageName
+      val cls = e.className ?: ""
       when (e.eventType) {
-        UsageEvents.Event.ACTIVITY_RESUMED -> if (e.packageName != current) {
-          endSession(e.timeStamp)
-          current = e.packageName
-          since = e.timeStamp
-          alerted = 0
+        UsageEvents.Event.ACTIVITY_RESUMED -> {
+          if (pkg in TARGETS) {
+            if (pkg != current) {
+              endSession(e.timeStamp)
+              current = pkg
+              since = e.timeStamp
+              alerted = 0
+            }
+            visible.add(cls)
+            otherSince = 0L
+          } else if (current != null && visible.isNotEmpty() && otherSince == 0L) {
+            otherSince = e.timeStamp
+          }
+        }
+        UsageEvents.Event.ACTIVITY_STOPPED -> if (pkg == current) {
+          visible.remove(cls)
+          if (visible.isEmpty()) endSession(e.timeStamp)
         }
         UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
           endSession(e.timeStamp)
-          current = null
           MonitorLog.append(this, "SCREEN mati ${hm(e.timeStamp)}")
         }
         UsageEvents.Event.SCREEN_INTERACTIVE -> MonitorLog.append(this, "SCREEN nyala ${hm(e.timeStamp)}")
-        UsageEvents.Event.KEYGUARD_SHOWN -> {
-          endSession(e.timeStamp)
-          current = null
-        }
+        UsageEvents.Event.KEYGUARD_SHOWN -> endSession(e.timeStamp)
       }
     }
 
-    // Teguran: setiap kelipatan batas selama aplikasi target masih di depan.
+    // Aplikasi lain di depan, tapi target masih tampil > 3 detik: jendela kecil.
+    val curPkg = current
+    if (curPkg != null && !pip && otherSince > 0L && visible.isNotEmpty() && now - otherSince > PIP_CONFIRM_MS) {
+      pip = true
+      MonitorLog.append(this, "PIP ${label(curPkg)} sejak ${hm(otherSince)}")
+    }
+
+    // Teguran: setiap kelipatan batas selama aplikasi target masih tampil.
     val cur = current
     var statusText = "Memantau YouTube & Facebook · cek ${hm(now)}"
     if (cur != null && cur in TARGETS) {
       val dur = now - since
       val minutes = dur / 60_000
-      statusText = "${label(cur)} ${minutes} mnt · cek ${hm(now)}"
+      val where = if (otherSince > 0L) " (jendela kecil)" else ""
+      statusText = "${label(cur)}$where ${minutes} mnt · cek ${hm(now)}"
       val next = prefs.thresholdSec * 1000L * (alerted + 1)
       if (dur >= next) {
         alerted += 1
@@ -145,6 +180,9 @@ class MonitorService : Service() {
     prefs.current = current
     prefs.since = since
     prefs.alerted = alerted
+    prefs.visible = visible
+    prefs.otherSince = otherSince
+    prefs.pip = pip
     prefs.lastQuery = now
     prefs.lastTick = now
 

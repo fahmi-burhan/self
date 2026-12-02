@@ -47,6 +47,20 @@ internal class Prefs(context: Context) {
   var alerted: Int
     get() = sp.getInt("alerted", 0)
     set(v) = sp.edit().putInt("alerted", v).apply()
+
+  /** Nama kelas activity aplikasi target yang masih tampil (resumed, atau paused tapi belum stopped). */
+  var visible: Set<String>
+    get() = sp.getStringSet("visible", emptySet())?.toSet() ?: emptySet()
+    set(v) = sp.edit().putStringSet("visible", v.toSet()).apply()
+
+  /** Waktu aplikasi lain mulai di depan selagi aplikasi target masih tampil (kandidat jendela kecil). */
+  var otherSince: Long
+    get() = sp.getLong("otherSince", 0L)
+    set(v) = sp.edit().putLong("otherSince", v).apply()
+
+  var pip: Boolean
+    get() = sp.getBoolean("pip", false)
+    set(v) = sp.edit().putBoolean("pip", v).apply()
 }
 
 /**

@@ -53,9 +53,9 @@ internal object Notifs {
 
   @Suppress("DEPRECATION")
   fun alert(context: Context, appName: String, minutes: Long) {
-    // "Berhenti": langsung membuka home screen (PendingIntent activity, bukan trampolin).
-    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val stopPi = PendingIntent.getActivity(context, 1, home, FLAGS)
+    // "Berhenti": StopActivity menjeda media lalu membuka home screen (PendingIntent activity, bukan trampolin).
+    val stop = Intent(context, StopActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val stopPi = PendingIntent.getActivity(context, 1, stop, FLAGS)
     // "Ini belajar": ditangani ActionReceiver di Kotlin, juga saat aplikasi tertutup.
     val belajar = Intent(context, ActionReceiver::class.java).setAction(ACTION_BELAJAR).putExtra("app", appName)
     val belajarPi = PendingIntent.getBroadcast(context, 2, belajar, FLAGS)
