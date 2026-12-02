@@ -43,6 +43,7 @@ Versi saat ini: **Expo SDK 58**, React Native 0.88, Expo Router (route di `src/a
 npm run android          # development build + pasang ke HP (expo run:android), butuh JDK 17 + Android SDK
 npm start                # dev server saja (setelah development build terpasang)
 npm run typecheck        # tsc --noEmit
+npm test                 # jest (jest-expo)
 npm run doctor           # npx expo-doctor
 npx expo install <pkg>   # SELALU pakai ini untuk menambah library (versi cocok dengan SDK)
 npx expo install --check # cek versi library
@@ -60,7 +61,8 @@ Nama pengguna Windows mengandung spasi ("Fahmi Burhan"), dan itu memicu tiga mas
 | NDK gagal link `libc++` (spasi di path SDK) | Junction `C:\Android\Sdk` → SDK asli; `ANDROID_HOME=C:\Android\Sdk` |
 | ninja: `Filename longer than 260 characters` (CMake 3.22.1) | `android/local.properties` berisi `cmake.dir=C\:\\Android\\Sdk\\cmake\\3.31.6` |
 
-- `android/local.properties` ikut hilang bila `android/` dibuat ulang (`expo prebuild --clean`). Isi lagi dengan `sdk.dir=C\:\\Android\\Sdk` dan `cmake.dir=...3.31.6`. Nanti ini perlu dijadikan config plugin agar permanen.
+- `android/local.properties` ditulis otomatis setiap prebuild oleh config plugin [plugins/with-windows-local-properties.js](plugins/with-windows-local-properties.js) (memilih CMake 3.31+ tertinggi). Jalankan prebuild dengan `ANDROID_HOME=C:\Android\Sdk`.
+- Setelah mengubah plugin di `app.json` (font, biometrik, dll.), jalankan `npx.cmd expo prebuild --platform android --no-install` lalu build ulang.
 - Saat Claude menjalankan Gradle, perintahnya perlu berjalan di luar sandbox (socket lokal diblokir sandbox).
 - **Dev server (Metro) dijalankan di Terminal panel pemilik** (`npm.cmd start`), bukan sebagai proses latar belakang Claude. Metro yang dijalankan Claude di latar belakang tidak menangkap perubahan file, sehingga fast refresh tidak jalan.
 - PowerShell pemilik memblokir skrip `.ps1` (execution policy), jadi pakai **`npm.cmd`** / **`npx.cmd`**, bukan `npm` / `npx`.
@@ -72,6 +74,14 @@ Nama pengguna Windows mengandung spasi ("Fahmi Burhan"), dan itu memicu tiga mas
 - **Jangan percaya ingatan soal API Expo.** Expo sering mengubah API tiap SDK. Sebelum memakai API Expo/React Native, baca dokumentasi versi yang cocok: `https://docs.expo.dev/versions/v58.0.0/`, atau indeks `https://docs.expo.dev/llms.txt`.
 - Folder `android/` dan `ios/` **dibuat otomatis** (Continuous Native Generation) dan di-ignore git. Jangan diedit manual. Perilaku native diatur lewat `app.json`, config plugin, atau modul lokal di `modules/` (Kotlin untuk `usage-monitor` dan `notif-reader`).
 - Layar hanya di `src/app/`; komponen, hook, dan logika di luar folder itu (`src/components`, `src/lib`, …).
+
+### Struktur UI (M2)
+
+- Route: `src/app/_layout.tsx` (LockGate + Toast + Stack) → `(tabs)/` lima tab dengan `FloatingTabBar` (`expo-router/js-tabs`; API tab bar SDK 58 memakai `emitter` + `navigateToTab`, bukan `navigation`) → `aturan.tsx`, `debug-pemantau.tsx`.
+- Komponen dasar di `src/components/ui` (`Text`, `Screen`, `Tile`/`TileRow`, `Chip`, `Button`, `IconButton`, `Sheet`, `useToast`). Pakai ini, jangan `Text` bawaan React Native (font dan warna token sudah terpasang).
+- NativeWind **4.2.7** (Tailwind 3). Warna = kelas token (`bg-surface`, `text-ink`, `border-line`, …) dari `global.css`; nilai warna untuk ikon lewat `useColors()` dari `src/theme`. `global.css` dan `src/theme/palette.ts` harus sama (dijaga tes `palette.test.ts`).
+- Font ditanam lewat config plugin `expo-font`; nama keluarga = nama file (`PlusJakartaSans_700Bold`, `Amiri_400Regular`), sudah dipetakan ke kelas `font-sans/semibold/bold/extrabold/arab`.
+- Setelah mengubah `tailwind.config.js`, `global.css`, atau `babel.config.js`, mulai ulang Metro dengan `npm.cmd start -- --clear`.
 - Template Expo menyertakan `.claude/settings.json` yang menyalakan plugin `expo@claude-plugins-official`. File itu **tidak** disalin ke repo; nyalakan hanya bila pemilik setuju.
 
 ## UI/UX

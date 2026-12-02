@@ -1,0 +1,78 @@
+import * as LocalAuthentication from 'expo-local-authentication';
+import { Fingerprint } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, View } from 'react-native';
+
+import { useColors } from '@/theme';
+
+import { Button, Text } from './ui';
+
+/** Setelah di latar belakang lebih lama dari ini, aplikasi dikunci lagi. */
+const RELOCK_AFTER_MS = 60_000;
+
+/**
+ * Kunci aplikasi dengan sidik jari / PIN perangkat (PRD §5.10), aktif sejak awal.
+ * Isi aplikasi tidak dirender sama sekali sebelum terbuka.
+ */
+export function LockGate({ children }: { children: ReactNode }) {
+  const c = useColors();
+  const [unlocked, setUnlocked] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const busy = useRef(false);
+  const backgroundAt = useRef<number | null>(null);
+
+  const unlock = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const [hasHardware, enrolled] = await Promise.all([
+        LocalAuthentication.hasHardwareAsync(),
+        LocalAuthentication.isEnrolledAsync(),
+      ]);
+      if (!hasHardware || !enrolled) {
+        // Tanpa sidik jari terdaftar, PIN/pola perangkat tetap dipakai lewat fallback.
+        setMessage('Sidik jari belum terdaftar di HP; memakai PIN atau pola perangkat.');
+      }
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Buka self',
+        promptSubtitle: 'Data muhasabahmu terkunci',
+        cancelLabel: 'Batal',
+        disableDeviceFallback: false,
+      });
+      if (result.success) {
+        setUnlocked(true);
+        setMessage(null);
+      } else if (result.error !== 'user_cancel' && result.error !== 'system_cancel' && result.error !== 'app_cancel') {
+        setMessage('Belum berhasil membuka. Coba lagi.');
+      }
+    } finally {
+      busy.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    unlock();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') backgroundAt.current = Date.now();
+      if (s === 'active' && backgroundAt.current && Date.now() - backgroundAt.current > RELOCK_AFTER_MS) {
+        setUnlocked(false);
+        unlock();
+      }
+      if (s === 'active') backgroundAt.current = null;
+    });
+    return () => sub.remove();
+  }, [unlock]);
+
+  if (unlocked) return <>{children}</>;
+
+  return (
+    <View className="flex-1 items-center justify-center gap-4 bg-bg px-8">
+      <Fingerprint size={44} color={c.accent} strokeWidth={1.6} />
+      <Text variant="title">self terkunci</Text>
+      {message ? <Text variant="small" className="text-center">{message}</Text> : null}
+      <View className="w-full">
+        <Button label="Buka kunci" onPress={unlock} />
+      </View>
+    </View>
+  );
+}

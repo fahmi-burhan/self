@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Token warna "biru subuh" (sumber: docs/mockup/self-mockup.html).
+ * Nilai berupa "R G B" agar bisa dipakai dengan opasitas Tailwind (bg-accent/40).
+ * HARUS sama dengan src/theme/palette.ts (dicek oleh tes palette.test.ts).
+ */
+:root {
+  --bg: 238 241 245;
+  --surface: 255 255 255;
+  --surface-2: 244 246 249;
+  --ink: 23 33 44;
+  --muted: 86 99 111;
+  --line: 214 221 230;
+  --accent: 53 82 160;
+  --accent-ink: 255 255 255;
+  --accent-soft: 227 233 247;
+  --dawn: 148 96 15;
+  --dawn-bar: 200 134 31;
+  --dawn-soft: 246 235 216;
+  --warn: 143 68 19;
+  --warn-soft: 251 234 219;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: 12 17 23;
+    --surface: 21 28 37;
+    --surface-2: 27 36 48;
+    --ink: 229 234 240;
+    --muted: 160 172 186;
+    --line: 46 58 72;
+    --accent: 142 166 230;
+    --accent-ink: 12 17 23;
+    --accent-soft: 33 46 78;
+    --dawn: 230 181 102;
+    --dawn-bar: 215 158 69;
+    --dawn-soft: 57 45 25;
+    --warn: 235 165 114;
+    --warn-soft: 58 37 23;
+  }
+}
