@@ -15,7 +15,7 @@
 |---|---|---|
 | M0 | Lingkungan kerja + aplikasi pertama terpasang di HP | ☑ 2026-11-28 |
 | M1 | **Spike** pemantau aplikasi (modul Kotlin) | ☐ |
-| M2 | Kerangka aplikasi: navigasi, tema, kunci sidik jari | ☐ |
+| M2 | Kerangka aplikasi: navigasi, tema, kunci sidik jari | ☑ 2026-12-02 |
 | M3 | Database lokal + linimasa Catatan | ☐ |
 | M4 | Pemantau aplikasi penuh + mode observasi | ☐ |
 | M5 | Shalat: jadwal, notifikasi dua langkah | ☐ |

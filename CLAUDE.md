@@ -5,7 +5,7 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 - Kebutuhan lengkap: [docs/PRD.md](docs/PRD.md). Keputusan baru dicatat di §15 PRD, bukan hanya di chat.
 - Mockup tampilan: [docs/mockup/self-mockup.html](docs/mockup/self-mockup.html) (juga dipublikasikan sebagai artifact).
 - Rencana pembangunan: [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md). Kerjakan per milestone sesuai urutan; centang Status hanya setelah pemilik mencobanya di HP.
-- Status: **M0 selesai** (2026-11-28): development build terpasang di Galaxy A06 dan fast refresh jalan. Berikutnya **M1** (spike pemantau aplikasi).
+- Status (2026-12-02): **M0 dan M2 selesai.** **M1** (spike pemantau) sedang uji 3 hari di HP sejak 2026-12-02; keputusan lanjut/cadangan dibuat setelahnya, dan M4 menunggu keputusan itu. Berikutnya **M3** (database lokal + linimasa Catatan).
 
 ## Komunikasi
 
