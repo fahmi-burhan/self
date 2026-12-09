@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { LogHabitSheet } from '@/components/LogHabitSheet';
 import { PrayerTile } from '@/components/PrayerTile';
+import { SetupCheck } from '@/components/SetupCheck';
 import { SleepTile } from '@/components/SleepTile';
 import { useMonitorStatus } from '@/components/MonitorSync';
 import { Button, Chip, ChipRow, IconButton, Screen, Text, Tile, TileRow, useToast } from '@/components/ui';
@@ -98,6 +99,7 @@ export default function Beranda() {
       subtitle={`±${formatHijri(toHijri(today, hijriCorrection))}`}
       right={<IconButton icon={Settings} label="Aturan" onPress={() => router.push('/aturan')} />}>
       <MonitorBanner />
+      <SetupCheck />
 
       <Tile wide tone="soft" onPress={() => router.navigate('/muhasabah')} accessibilityLabel="Niat pekan ini, buka muhasabah">
         <Text variant="kicker">Niat pekan ini</Text>

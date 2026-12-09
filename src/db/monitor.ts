@@ -15,6 +15,7 @@ import UsageMonitor, { type MonitorRule } from '../../modules/usage-monitor';
 import { db } from './client';
 import { getSetting, setSetting } from './data';
 import { importPrayerEvents, pushPrayerSchedule, refreshPlace } from './prayer';
+import { importNotifs, pruneExpiredSamples } from './finance';
 import { pushDailyReminders } from './journal';
 import { newRow } from './rows';
 import { ensureNightEstimates, importFasts, importScreens, importSleeps, pushReminders } from './sleep';
@@ -45,6 +46,7 @@ export function importMonitorEvents() {
   importScreens(parsed.screens);
   importSleeps(parsed.sleeps);
   importFasts(parsed.fasts);
+  importNotifs(parsed.notifs);
   return { sessions: parsed.sessions.length, intents: parsed.intents.length, gaps: parsed.gaps.length, prayers: parsed.prayers.length, invalid: parsed.invalid };
 }
 
@@ -105,6 +107,7 @@ export function useMonitorSync() {
         importMonitorEvents();
         finishObservationIfDue();
         ensureNightEstimates();
+        pruneExpiredSamples();
       } catch (e) {
         if (__DEV__) console.warn('[monitor] sinkronisasi gagal', e);
       }

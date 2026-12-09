@@ -27,7 +27,11 @@ internal object DailyReminder {
 
   private fun prefs(context: Context) = context.getSharedPreferences("daily_reminder", Context.MODE_PRIVATE)
 
-  private fun notifId(kind: String) = if (kind == "muhasabah") 4402 else 4401
+  private fun notifId(kind: String) = when (kind) {
+    "muhasabah" -> 4402
+    "backup" -> 4403
+    else -> 4401
+  }
 
   fun setList(context: Context, json: String) {
     prefs(context).edit().putString("list", json).apply()
@@ -68,7 +72,12 @@ internal object DailyReminder {
       .put("title", src.getStringExtra("title"))
       .put("text", src.getStringExtra("text"))
       .put("route", src.getStringExtra("route"))
-    setAlarm(context, System.currentTimeMillis() + 60 * 60_000L, duePi(context, item, if (src.getStringExtra("kind") == "muhasabah") 107 else 106))
+    val code = when (src.getStringExtra("kind")) {
+      "muhasabah" -> 107
+      "backup" -> 108
+      else -> 106
+    }
+    setAlarm(context, System.currentTimeMillis() + 60 * 60_000L, duePi(context, item, code))
   }
 
   @Suppress("DEPRECATION")
@@ -78,7 +87,11 @@ internal object DailyReminder {
       context.getSystemService(NotificationManager::class.java)
         .createNotificationChannel(NotificationChannel(CH, "Jurnal dan muhasabah", NotificationManager.IMPORTANCE_DEFAULT))
     }
-    val base = if (kind == "muhasabah") 130 else 120
+    val base = when (kind) {
+      "muhasabah" -> 130
+      "backup" -> 140
+      else -> 120
+    }
     // Buka langsung ke layar terkait lewat deep link (scheme "self"), cadangan: buka aplikasi.
     val route = src.getStringExtra("route") ?: ""
     val open = Intent(Intent.ACTION_VIEW, Uri.parse("self://$route")).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -100,7 +113,7 @@ internal object DailyReminder {
       .setAutoCancel(true)
       .setVisibility(Notification.VISIBILITY_PRIVATE)
       .setContentIntent(openPi)
-      .addAction(Notification.Action.Builder(null, if (kind == "muhasabah") "Buka" else "Tulis jurnal", openPi).build())
+      .addAction(Notification.Action.Builder(null, if (kind == "jurnal") "Tulis jurnal" else "Buka", openPi).build())
       .addAction(Notification.Action.Builder(null, "Tunda 1 jam", action(ACTION_SNOOZE, base + 1)).build())
       .addAction(Notification.Action.Builder(null, "Lewati", action(ACTION_SKIP, base + 2)).build())
       .build()

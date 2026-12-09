@@ -6,6 +6,8 @@ import { AppState, View } from 'react-native';
 import { useSetting } from '@/db/data';
 import { useColors } from '@/theme';
 
+import UsageMonitor from '../../modules/usage-monitor';
+
 import { Button, Text } from './ui';
 
 /** Setelah di latar belakang lebih lama dari ini, aplikasi dikunci lagi. */
@@ -18,6 +20,13 @@ const RELOCK_AFTER_MS = 60_000;
 export function LockGate({ children }: { children: ReactNode }) {
   const c = useColors();
   const enabled = useSetting('lockEnabled', true);
+
+  // Pratinjau di recent apps disamarkan selama kunci aktif.
+  useEffect(() => {
+    try {
+      UsageMonitor.setRecentsPreviewHidden(enabled);
+    } catch {}
+  }, [enabled]);
   const [unlocked, setUnlocked] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const busy = useRef(false);

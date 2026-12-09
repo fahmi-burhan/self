@@ -102,13 +102,18 @@ function isyaAt(day: string) {
 export function pushDailyReminders() {
   const journalOn = getSetting('journalReminder', true);
   const muhasabahOn = getSetting('muhasabahReminder', true);
+  const backupOn = getSetting('backupReminder', true);
   const today = dayKey();
   const list: { at: number; kind: string; title: string; text: string; route: string }[] = [];
   for (let i = 0; i < 14; i++) {
     const day = addDays(today, i);
     const isya = isyaAt(day);
     const [y, m, d] = day.split('-').map(Number);
-    const sunday = new Date(y, m - 1, d).getDay() === 0;
+    const weekday = new Date(y, m - 1, d).getDay();
+    const sunday = weekday === 0;
+    if (backupOn && weekday === 5) {
+      list.push({ at: atTime(day, '20.00'), kind: 'backup', title: 'Backup pekanan', text: 'Data self hanya ada di HP ini. Simpan salinannya.', route: 'aturan' });
+    }
     if (muhasabahOn && sunday) {
       list.push({ at: isya + 30 * 60_000, kind: 'muhasabah', title: 'Waktunya muhasabah pekanan', text: 'Ringkasan pekan ini sudah siap. Sekitar 10 menit.', route: 'muhasabah' });
     }

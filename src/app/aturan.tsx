@@ -5,10 +5,12 @@ import { useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, Pressable, Switch, View } from 'react-native';
 
 import { useMonitorStatus } from '@/components/MonitorSync';
-import { Chip, ChipRow, IconButton, Screen, Text, Tile, useToast } from '@/components/ui';
+import { Button, Chip, ChipRow, IconButton, Screen, Sheet, Text, Tile, useToast } from '@/components/ui';
+import { exportBackup, importBackup } from '@/db/backup';
 import { setSetting, updateAppRule, useAppRules, useSetting } from '@/db/data';
 import { pushMonitorConfig, startMonitor, stopMonitor } from '@/db/monitor';
 import { pushPrayerSchedule, refreshPlace, type SavedPlace } from '@/db/prayer';
+import { formatDuration } from '@/lib/days';
 import { pushDailyReminders } from '@/db/journal';
 import { pushReminders } from '@/db/sleep';
 import { formatHijri, toHijri } from '@/lib/hijri';
@@ -99,7 +101,46 @@ export default function Aturan() {
   const fastReminder = useSetting('fastReminder', true);
   const journalReminder = useSetting('journalReminder', true);
   const muhasabahReminder = useSetting('muhasabahReminder', true);
-  const changeDaily = (key: 'journalReminder' | 'muhasabahReminder', value: boolean) => {
+  const lastBackupAt = useSetting<number | null>('lastBackupAt', null);
+  const backupReminder = useSetting('backupReminder', true);
+  const neverSleeping = useSetting('neverSleepingConfirmed', false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreConfirm, setRestoreConfirm] = useState(false);
+
+  const doExport = async () => {
+    setBackupBusy(true);
+    try {
+      const size = await exportBackup();
+      toast(`Backup dibuat (${Math.max(1, Math.round(size / 1024))} KB). Pilih tempat menyimpannya.`);
+    } catch {
+      toast('Backup gagal dibuat.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const doRestore = async () => {
+    setRestoreConfirm(false);
+    setBackupBusy(true);
+    try {
+      const r = await importBackup();
+      if (r.ok) {
+        pushMonitorConfig();
+        pushPrayerSchedule();
+        pushReminders();
+        pushDailyReminders();
+        toast(`Backup dipulihkan (${r.rows} baris).`);
+      } else if (r.reason !== 'dibatalkan') {
+        toast(r.reason);
+      }
+    } catch {
+      toast('Pemulihan gagal; data tidak berubah.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const changeDaily = (key: 'journalReminder' | 'muhasabahReminder' | 'backupReminder', value: boolean) => {
     setSetting(key, value);
     pushDailyReminders();
   };
@@ -183,7 +224,19 @@ export default function Aturan() {
           onPress={() => PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)}
         />
         <PermRow label="Tanpa optimasi baterai" ok={perm.battery} action="Atur" onPress={() => UsageMonitor.openAppSettings()} />
-        <Text variant="small">Samsung: Settings → Battery → Background usage limits → Never sleeping apps → tambahkan self.</Text>
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Never sleeping apps (Samsung)</Text>
+            <Text variant="small">Settings → Battery → Background usage limits → Never sleeping apps → tambahkan self. Tandai bila sudah.</Text>
+          </View>
+          <Switch
+            value={neverSleeping}
+            onValueChange={(v) => setSetting('neverSleepingConfirmed', v)}
+            accessibilityLabel="Never sleeping apps sudah diatur"
+            trackColor={{ false: c.line, true: c.accent }}
+            thumbColor={c.surface}
+          />
+        </View>
       </Tile>
 
       {rules.map((r) => (
@@ -307,6 +360,34 @@ export default function Aturan() {
           </View>
         ))}
       </Tile>
+
+      <Tile wide>
+        <Text variant="kicker">Backup</Text>
+        <Text variant="small">
+          Semua data hanya ada di HP ini. {lastBackupAt ? `Backup terakhir ${formatDuration(Date.now() - lastBackupAt)} lalu.` : 'Belum pernah dibackup.'}
+        </Text>
+        <Button label={backupBusy ? 'Memproses…' : 'Buat backup dan bagikan'} disabled={backupBusy} onPress={doExport} />
+        <Button label="Pulihkan dari file backup" kind="ghost" onPress={() => setRestoreConfirm(true)} />
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Pengingat backup</Text>
+            <Text variant="small">Jumat pukul 20.00</Text>
+          </View>
+          <Switch
+            value={backupReminder}
+            onValueChange={(v) => changeDaily('backupReminder', v)}
+            accessibilityLabel="Pengingat backup"
+            trackColor={{ false: c.line, true: c.accent }}
+            thumbColor={c.surface}
+          />
+        </View>
+      </Tile>
+
+      <Sheet visible={restoreConfirm} onClose={() => setRestoreConfirm(false)} title="Pulihkan dari backup?">
+        <Text variant="small">Semua data di HP ini akan diganti dengan isi file backup yang kamu pilih. Data sekarang yang belum dibackup akan hilang.</Text>
+        <Button label="Pilih file dan pulihkan" onPress={doRestore} />
+        <Button label="Batal" kind="ghost" onPress={() => setRestoreConfirm(false)} />
+      </Sheet>
 
       <Tile wide>
         <Text variant="kicker">Privasi</Text>

@@ -21,6 +21,14 @@ const PRAYER_NAMES: readonly string[] = ['subuh', 'dzuhur', 'ashar', 'maghrib', 
 export type ParsedScreen = { at: number; on: boolean };
 export type ParsedSleep = { startAt: number; endAt: number; kind: 'malam' | 'pagi'; source: 'terkonfirmasi' };
 export type ParsedFast = { day: string; choice: 'niat' | 'tidak' };
+export type ParsedNotif = { packageName: string; postedAt: number; title: string; body: string };
+
+/** Aplikasi keuangan yang boleh direkam (sama dengan WHITELIST di NotifReader.kt). */
+export const BANK_APPS: Record<string, string> = {
+  'co.id.bankbsi.superapp': 'BSI',
+  'id.bni.wondr': 'wondr by BNI',
+  'id.dana': 'DANA',
+};
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -34,6 +42,7 @@ export function parseMonitorEvents(lines: string[]) {
   const screens: ParsedScreen[] = [];
   const sleeps: ParsedSleep[] = [];
   const fasts: ParsedFast[] = [];
+  const notifs: ParsedNotif[] = [];
   let invalid = 0;
 
   for (const line of lines) {
@@ -72,11 +81,13 @@ export function parseMonitorEvents(lines: string[]) {
       sleeps.push({ startAt: e.start, endAt: e.end, kind: e.kind, source: 'terkonfirmasi' });
     } else if (e.type === 'fast' && typeof e.day === 'string' && DAY_RE.test(e.day) && (e.choice === 'niat' || e.choice === 'tidak')) {
       fasts.push({ day: e.day, choice: e.choice });
+    } else if (e.type === 'notif' && typeof e.pkg === 'string' && e.pkg in BANK_APPS && isNum(e.at)) {
+      notifs.push({ packageName: e.pkg, postedAt: e.at, title: typeof e.title === 'string' ? e.title : '', body: typeof e.body === 'string' ? e.body : '' });
     } else {
       invalid++;
     }
   }
-  return { sessions, intents, gaps, prayers, screens, sleeps, fasts, invalid };
+  return { sessions, intents, gaps, prayers, screens, sleeps, fasts, notifs, invalid };
 }
 
 type SessionLike = { label: string; startAt: number; endAt: number; intent: string | null };

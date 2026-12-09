@@ -108,6 +108,28 @@ class UsageMonitorModule : Module() {
       }
     }
 
+    /**
+     * Sembunyikan pratinjau aplikasi di daftar recent apps (Android 13+) saat kunci aktif (PRD §5.10).
+     * Tidak memblokir tangkapan layar, beda dengan FLAG_SECURE.
+     */
+    Function("setRecentsPreviewHidden") { hidden: Boolean ->
+      val activity = appContext.currentActivity ?: return@Function false
+      if (Build.VERSION.SDK_INT < 33) return@Function false
+      activity.runOnUiThread { activity.setRecentsScreenshotEnabled(!hidden) }
+      true
+    }
+
+    /** Akses notifikasi (untuk sampel bank). */
+    Function("hasNotificationAccess") { NotifReader.hasAccess(context) }
+
+    Function("openNotificationAccessSettings") {
+      openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    Function("setNotifReaderEnabled") { enabled: Boolean ->
+      context.getSharedPreferences("notif_reader", Context.MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
+    }
+
     Function("start") {
       Prefs(context).enabled = true
       MonitorService.start(context, "manual")

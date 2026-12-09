@@ -31,6 +31,11 @@ type UsageMonitorNative = {
   setDailyReminders(json: string): void;
   /** Lokasi kasar (~1 km); null bila izin belum ada atau tidak tersedia. */
   getCoarseLocation(): Promise<{ lat: number; lng: number; time: number } | null>;
+  /** true bila berhasil (Android 13+ dan activity tersedia). */
+  setRecentsPreviewHidden(hidden: boolean): boolean;
+  hasNotificationAccess(): boolean;
+  openNotificationAccessSettings(): void;
+  setNotifReaderEnabled(enabled: boolean): void;
   start(): void;
   stop(): void;
   getStatus(): MonitorStatus;

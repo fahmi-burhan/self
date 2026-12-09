@@ -48,6 +48,15 @@ describe('parseMonitorEvents', () => {
     expect(r.invalid).toBe(1);
   });
 
+  it('sampel notifikasi bank hanya dari whitelist', () => {
+    const r = parseMonitorEvents([
+      JSON.stringify({ type: 'notif', pkg: 'id.dana', at: 1000, title: 'Pembayaran', body: 'Rp 25.000' }),
+      JSON.stringify({ type: 'notif', pkg: 'com.whatsapp', at: 1000, title: 'x', body: 'y' }), // bukan whitelist
+    ]);
+    expect(r.notifs).toEqual([{ packageName: 'id.dana', postedAt: 1000, title: 'Pembayaran', body: 'Rp 25.000' }]);
+    expect(r.invalid).toBe(1);
+  });
+
   it('baris rusak dilewati dan dihitung, tidak menggagalkan yang lain', () => {
     const r = parseMonitorEvents([
       'bukan json',
