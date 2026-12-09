@@ -33,8 +33,6 @@ function distanceKm(a: Place, b: Place) {
   return 2 * r * Math.asin(Math.sqrt(h));
 }
 
-const COARSE = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
-
 /**
  * Ambil lokasi kasar dan simpan bila belum ada atau sudah pindah > 20 km.
  * `ask` = boleh memunculkan dialog izin (hanya dari tombol di Aturan, bukan otomatis).
@@ -42,13 +40,13 @@ const COARSE = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
 export async function refreshPlace(ask = false): Promise<'tersimpan' | 'sama' | 'tanpa-izin' | 'gagal'> {
   // Hanya izin lokasi kasar; izin presisi tidak pernah diminta.
   const granted = ask
-    ? (await PermissionsAndroid.request(COARSE, {
+    ? (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION, {
         title: 'Lokasi untuk jadwal shalat',
         message: 'self memakai lokasi kasar (sekitar 1 km) untuk menghitung jadwal shalat. Lokasi hanya disimpan di HP.',
         buttonPositive: 'Izinkan',
         buttonNegative: 'Nanti',
       })) === PermissionsAndroid.RESULTS.GRANTED
-    : await PermissionsAndroid.check(COARSE);
+    : await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
   if (!granted) return 'tanpa-izin';
   try {
     // Layanan lokasi bisa lama tanpa sinyal; jangan biarkan tombol menunggu tanpa batas.

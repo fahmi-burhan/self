@@ -69,6 +69,13 @@ Nama pengguna Windows mengandung spasi ("Fahmi Burhan"), dan itu memicu tiga mas
 - Sebelum membuka aplikasi: `adb reverse tcp:8081 tcp:8081`.
 - Build cepat untuk HP saja: tambahkan `-PreactNativeArchitectures=arm64-v8a`. HP uji adalah Galaxy A06 (SM-A065F, arm64). Di HP ini **Auto Blocker** Samsung harus mengizinkan perintah lewat kabel USB agar adb bisa terhubung.
 
+### Build rilis dan kunci tanda tangan
+
+- HP pemilik memakai **build rilis** (JS dibundel di APK, tidak butuh laptop): `gradlew.bat -p android assembleRelease -PreactNativeArchitectures=arm64-v8a` → `android/app/build/outputs/apk/release/app-release.apk` → `adb install -r`.
+- Debug dan rilis ditandatangani **kunci pribadi yang sama** lewat plugin [plugins/with-personal-signing.js](plugins/with-personal-signing.js), jadi build development bisa dipasang menimpa rilis tanpa kehilangan data. Kunci: `~/.android-keys/self-release.jks`, kata sandi di `~/.gradle/gradle.properties` (`SELF_STORE_*`). Keduanya **di luar repo**; jangan pernah di-commit atau ditampilkan.
+- Kunci hilang = tidak bisa memperbarui aplikasi tanpa uninstall (data ikut terhapus). Pemilik menyimpan cadangannya.
+- Build rilis tidak `debuggable`, jadi `run-as` (membaca DB lewat adb) hanya bisa saat build debug terpasang. Pakai Aturan → Backup untuk mengambil data dari build rilis.
+
 ### Aturan Expo
 
 - **Jangan percaya ingatan soal API Expo.** Expo sering mengubah API tiap SDK. Sebelum memakai API Expo/React Native, baca dokumentasi versi yang cocok: `https://docs.expo.dev/versions/v58.0.0/`, atau indeks `https://docs.expo.dev/llms.txt`.

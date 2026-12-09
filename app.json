@@ -25,7 +25,6 @@
       ]
     },
     "web": {
-      "output": "server",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -59,6 +58,7 @@
         }
       ],
       "./plugins/with-windows-local-properties",
+      "./plugins/with-personal-signing",
       "expo-sqlite",
       "@react-native-community/datetimepicker",
       "expo-sharing"
