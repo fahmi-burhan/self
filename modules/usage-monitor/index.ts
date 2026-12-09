@@ -25,6 +25,8 @@ type UsageMonitorNative = {
   /** json = JSON.stringify({day, prayer, label, at}[]) */
   setPrayerSchedule(json: string, enabled: boolean): void;
   canScheduleExactAlarms(): boolean;
+  /** Lokasi kasar (~1 km); null bila izin belum ada atau tidak tersedia. */
+  getCoarseLocation(): Promise<{ lat: number; lng: number; time: number } | null>;
   start(): void;
   stop(): void;
   getStatus(): MonitorStatus;

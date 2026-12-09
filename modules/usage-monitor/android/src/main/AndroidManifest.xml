@@ -12,6 +12,8 @@
   <!-- Alarm tepat waktu untuk waktu shalat. USE_EXACT_ALARM (Android 13+) otomatis diberikan;
        perlu ditinjau ulang terhadap kebijakan Play Store di Fase 4. -->
   <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <!-- Lokasi kasar (~1 km) untuk jadwal shalat; lokasi presisi sengaja tidak diminta. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
   <application>

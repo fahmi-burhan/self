@@ -1,13 +1,18 @@
 package expo.modules.usagemonitor
 
+import android.Manifest
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -62,6 +67,40 @@ class UsageMonitorModule : Module() {
     }
 
     Function("canScheduleExactAlarms") { PrayerAlarm.canExact(context) }
+
+    /**
+     * Lokasi kasar (jaringan/fused, akurasi ~1 km) untuk jadwal shalat.
+     * Hasil null bila izin belum ada atau lokasi tidak tersedia. Tidak memakai layanan pihak ketiga.
+     */
+    AsyncFunction("getCoarseLocation") { promise: Promise ->
+      val ctx = context
+      if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        promise.resolve(null)
+        return@AsyncFunction
+      }
+      val lm = ctx.getSystemService(LocationManager::class.java)
+      val provider = when {
+        Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
+        lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+        else -> null
+      }
+      fun toMap(loc: Location?) = loc?.let { mapOf("lat" to it.latitude, "lng" to it.longitude, "time" to it.time.toDouble()) }
+      @Suppress("MissingPermission")
+      fun lastKnown(): Location? = listOfNotNull(provider, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        .distinct()
+        .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
+        .maxByOrNull { it.time }
+      if (provider == null) {
+        promise.resolve(toMap(lastKnown()))
+        return@AsyncFunction
+      }
+      if (Build.VERSION.SDK_INT >= 30) {
+        @Suppress("MissingPermission")
+        lm.getCurrentLocation(provider, null, ctx.mainExecutor) { loc -> promise.resolve(toMap(loc ?: lastKnown())) }
+      } else {
+        promise.resolve(toMap(lastKnown()))
+      }
+    }
 
     Function("start") {
       Prefs(context).enabled = true

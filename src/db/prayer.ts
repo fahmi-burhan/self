@@ -4,7 +4,7 @@
  */
 import { and, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import * as Location from 'expo-location';
+import { PermissionsAndroid } from 'react-native';
 
 import { dayKey } from '@/lib/days';
 import type { ParsedPrayer } from '@/lib/monitor';
@@ -33,22 +33,27 @@ function distanceKm(a: Place, b: Place) {
   return 2 * r * Math.asin(Math.sqrt(h));
 }
 
-/** Minta izin lokasi (kasar) bila perlu. */
-export async function requestLocationPermission() {
-  const r = await Location.requestForegroundPermissionsAsync();
-  return r.granted;
-}
+const COARSE = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
 
 /**
  * Ambil lokasi kasar dan simpan bila belum ada atau sudah pindah > 20 km.
  * `ask` = boleh memunculkan dialog izin (hanya dari tombol di Aturan, bukan otomatis).
  */
 export async function refreshPlace(ask = false): Promise<'tersimpan' | 'sama' | 'tanpa-izin' | 'gagal'> {
-  const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
-  if (!perm.granted) return 'tanpa-izin';
+  // Hanya izin lokasi kasar; izin presisi tidak pernah diminta.
+  const granted = ask
+    ? (await PermissionsAndroid.request(COARSE, {
+        title: 'Lokasi untuk jadwal shalat',
+        message: 'self memakai lokasi kasar (sekitar 1 km) untuk menghitung jadwal shalat. Lokasi hanya disimpan di HP.',
+        buttonPositive: 'Izinkan',
+        buttonNegative: 'Nanti',
+      })) === PermissionsAndroid.RESULTS.GRANTED
+    : await PermissionsAndroid.check(COARSE);
+  if (!granted) return 'tanpa-izin';
   try {
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest });
-    const next: Place = { lat: round(pos.coords.latitude), lng: round(pos.coords.longitude) };
+    const pos = await UsageMonitor.getCoarseLocation();
+    if (!pos) return 'gagal';
+    const next: Place = { lat: round(pos.lat), lng: round(pos.lng) };
     const saved = getSetting<SavedPlace | null>('prayerPlace', null);
     if (saved && distanceKm(saved, next) < MOVE_KM) return 'sama';
     setSetting('prayerPlace', { ...next, updatedAt: Date.now() });
