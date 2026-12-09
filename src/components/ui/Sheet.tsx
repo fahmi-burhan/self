@@ -48,7 +48,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [panelHeight, 0] });
 
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View className="flex-1 justify-end">
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]} className="bg-black/50">
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Tutup" />

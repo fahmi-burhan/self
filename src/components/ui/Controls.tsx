@@ -34,7 +34,7 @@ export function Chip({ label, selected, onPress, icon: Icon }: { label: string; 
         selected ? 'border-accent bg-accent' : 'border-line bg-surface'
       }`}>
       {Icon ? <Icon size={14} color={selected ? c['accent-ink'] : c.muted} strokeWidth={2} /> : null}
-      <Text weight="semibold" size={13} tone={selected ? 'accent-ink' : 'ink'}>
+      <Text weight="semibold" size={13} tone={selected ? 'accent-ink' : 'ink'} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>

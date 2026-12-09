@@ -14,9 +14,9 @@
 | Milestone | Isi | Status |
 |---|---|---|
 | M0 | Lingkungan kerja + aplikasi pertama terpasang di HP | ☑ 2026-11-28 |
-| M1 | **Spike** pemantau aplikasi (modul Kotlin) | ☐ |
+| M1 | **Spike** pemantau aplikasi (modul Kotlin) | ☑ 2026-12-09 — lanjut dengan rancangan ini (uji 7 hari; tombol "Ini belajar" saat aplikasi tertutup diuji di M4) |
 | M2 | Kerangka aplikasi: navigasi, tema, kunci sidik jari | ☑ 2026-12-02 |
-| M3 | Database lokal + linimasa Catatan | ☐ |
+| M3 | Database lokal + linimasa Catatan | ☑ 2026-12-09 (restart HP belum diuji; data terbukti tersimpan di file) |
 | M4 | Pemantau aplikasi penuh + mode observasi | ☐ |
 | M5 | Shalat: jadwal, notifikasi dua langkah | ☐ |
 | M6 | Tidur, kebiasaan (termasuk tersamar), puasa sunnah | ☐ |

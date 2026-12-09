@@ -63,6 +63,14 @@ export function formatDay(day: string, today: string = dayKey()): string {
   return label;
 }
 
+/** Label pendek untuk chip: "Hari ini", "Kemarin", atau "Sen 7 Des". */
+export function shortDay(day: string, today: string = dayKey()): string {
+  if (day === today) return 'Hari ini';
+  if (day === addDays(today, -1)) return 'Kemarin';
+  const d = parseDay(day);
+  return `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+}
+
 export function formatDuration(ms: number): string {
   const total = Math.max(0, Math.round(ms / 60_000));
   const h = Math.floor(total / 60);

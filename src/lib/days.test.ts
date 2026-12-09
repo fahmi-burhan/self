@@ -1,4 +1,4 @@
-import { addDays, atTime, dayBounds, dayKey, formatDay, hm, parseHm } from './days';
+import { addDays, atTime, dayBounds, dayKey, formatDay, hm, parseHm, shortDay } from './days';
 
 describe('hari lokal', () => {
   it('dayKey memakai tanggal lokal, bukan UTC', () => {
@@ -27,6 +27,13 @@ describe('hari lokal', () => {
     expect(parseHm('07.05')).toEqual({ h: 7, m: 5 });
     expect(parseHm('7:5')).toEqual({ h: 7, m: 5 });
     expect(parseHm('25.00')).toBeNull();
+  });
+
+  it('shortDay untuk chip', () => {
+    const today = '2026-12-09';
+    expect(shortDay('2026-12-09', today)).toBe('Hari ini');
+    expect(shortDay('2026-12-08', today)).toBe('Kemarin');
+    expect(shortDay('2026-12-07', today)).toBe('Sen 7 Des');
   });
 
   it('formatDay dalam bahasa Indonesia, dengan sebutan relatif', () => {

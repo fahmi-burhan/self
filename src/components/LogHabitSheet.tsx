@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { addHabitLog } from '@/db/data';
 import type { Habit } from '@/db/schema';
-import { addDays, atTime, dayKey, formatDay, hm } from '@/lib/days';
+import { addDays, atTime, dayKey, hm, shortDay } from '@/lib/days';
 import { useColors } from '@/theme';
 
 import { Button, Chip, ChipRow, Sheet, Text, useToast } from './ui';
@@ -85,7 +85,8 @@ export function LogHabitSheet({ visible, onClose, habits, habitId, day }: Props)
     }
     if (startAt > Date.now()) return setError('Jam mulai belum terjadi.');
     addHabitLog({ habitId: habit.id, startAt, endAt });
-    toast(`${habit.hidden ? (habit.alias ?? 'Tersamar') : habit.name} ${start} dicatat untuk ${formatDay(forDay, today).split(' · ')[0].toLowerCase()}.`);
+    const when = shortDay(forDay, today);
+    toast(`${habit.hidden ? (habit.alias ?? 'Tersamar') : habit.name} ${start} dicatat untuk ${when === 'Hari ini' || when === 'Kemarin' ? when.toLowerCase() : when}.`);
     onClose();
   };
 
@@ -117,7 +118,7 @@ export function LogHabitSheet({ visible, onClose, habits, habitId, day }: Props)
         </Text>
         <ChipRow>
           {dayOptions.map((d) => (
-            <Chip key={d} label={formatDay(d, today).split(' · ')[0]} selected={d === forDay} onPress={() => change(setForDay)(d)} />
+            <Chip key={d} label={shortDay(d, today)} selected={d === forDay} onPress={() => change(setForDay)(d)} />
           ))}
         </ChipRow>
       </View>

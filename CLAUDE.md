@@ -5,7 +5,7 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 - Kebutuhan lengkap: [docs/PRD.md](docs/PRD.md). Keputusan baru dicatat di §15 PRD, bukan hanya di chat.
 - Mockup tampilan: [docs/mockup/self-mockup.html](docs/mockup/self-mockup.html) (juga dipublikasikan sebagai artifact).
 - Rencana pembangunan: [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md). Kerjakan per milestone sesuai urutan; centang Status hanya setelah pemilik mencobanya di HP.
-- Status (2026-12-02): **M0 dan M2 selesai.** **M1** (spike pemantau) sedang uji 3 hari di HP sejak 2026-12-02; keputusan lanjut/cadangan dibuat setelahnya, dan M4 menunggu keputusan itu. Berikutnya **M3** (database lokal + linimasa Catatan).
+- Status (2026-12-09): **M0–M3 selesai.** M1 lolos uji 7 hari (pemantau bertahan; HP Samsung restart otomatis dini hari, pemantau menyala lagi sendiri). Berikutnya **M4** (pemantau penuh + mode observasi).
 
 ## Komunikasi
 
@@ -82,6 +82,8 @@ Nama pengguna Windows mengandung spasi ("Fahmi Burhan"), dan itu memicu tiga mas
 - NativeWind **4.2.7** (Tailwind 3). Warna = kelas token (`bg-surface`, `text-ink`, `border-line`, …) dari `global.css`; nilai warna untuk ikon lewat `useColors()` dari `src/theme`. `global.css` dan `src/theme/palette.ts` harus sama (dijaga tes `palette.test.ts`).
 - Font ditanam lewat config plugin `expo-font`; nama keluarga = nama file (`PlusJakartaSans_700Bold`, `Amiri_400Regular`), sudah dipetakan ke kelas `font-sans/semibold/bold/extrabold/arab`.
 - Setelah mengubah `tailwind.config.js`, `global.css`, atau `babel.config.js`, mulai ulang Metro dengan `npm.cmd start -- --clear`.
+- **Jangan pakai `navigationBarTranslucent` pada `Modal`**: di Android 16 bagian bawah modal (±60dp) tidak menerima sentuhan, ketukan tembus ke menu bawah di belakangnya.
+- Database: `src/db/schema.ts` → `npx drizzle-kit generate --name <nama>` membuat migration di `drizzle/` (dibundel otomatis, dijalankan `DbGate`). Baca/tulis lewat `src/db/data.ts`. Untuk memeriksa isi DB di HP: `adb exec-out run-as com.fahmiburhan.self cat files/SQLite/self.db` (ambil juga `-wal` dan `-shm`).
 - Template Expo menyertakan `.claude/settings.json` yang menyalakan plugin `expo@claude-plugins-official`. File itu **tidak** disalin ke repo; nyalakan hanya bila pemilik setuju.
 
 ## UI/UX
