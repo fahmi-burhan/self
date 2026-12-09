@@ -18,6 +18,19 @@ describe('parseMonitorEvents', () => {
     expect(r.invalid).toBe(0);
   });
 
+  it('kejadian shalat: langkah "sudah" (tanpa tempat) dan langkah tempat', () => {
+    const r = parseMonitorEvents([
+      JSON.stringify({ type: 'prayer', day: '2026-12-10', prayer: 'dzuhur', at: 5000 }),
+      JSON.stringify({ type: 'prayer', day: '2026-12-10', prayer: 'dzuhur', at: 5000, place: 'masjid', congregation: true }),
+      JSON.stringify({ type: 'prayer', day: '2026-12-10', prayer: 'dhuha', at: 1 }), // bukan shalat wajib
+    ]);
+    expect(r.prayers).toEqual([
+      { day: '2026-12-10', prayer: 'dzuhur', at: 5000, place: null, congregation: null },
+      { day: '2026-12-10', prayer: 'dzuhur', at: 5000, place: 'masjid', congregation: true },
+    ]);
+    expect(r.invalid).toBe(1);
+  });
+
   it('baris rusak dilewati dan dihitung, tidak menggagalkan yang lain', () => {
     const r = parseMonitorEvents([
       'bukan json',

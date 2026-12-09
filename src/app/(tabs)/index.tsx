@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { LogHabitSheet } from '@/components/LogHabitSheet';
+import { PrayerTile } from '@/components/PrayerTile';
 import { useMonitorStatus } from '@/components/MonitorSync';
 import { Button, Chip, ChipRow, IconButton, Screen, Text, Tile, TileRow, useToast } from '@/components/ui';
 import { setSessionIntent, useDaySessions, useHabits, useSetting } from '@/db/data';
@@ -11,14 +12,7 @@ import { dayKey, formatDay, formatDuration, hm, shortDay } from '@/lib/days';
 import { dayTotals, observationState, type Intent } from '@/lib/monitor';
 import { useColors } from '@/theme';
 
-// Ubin bertanda "contoh" (niat pekan, shalat, tidur, jurnal) tersambung di M5–M7.
-const PRAYERS = [
-  { name: 'Subuh', time: '04.05', state: 'Masjid · jamaah', done: true },
-  { name: 'Dzuhur', time: '11.42', state: 'Jamaah', done: true },
-  { name: 'Ashar', time: '15.07', state: 'belum dicatat', due: true },
-  { name: 'Maghrib', time: '17.54', state: 'nanti' },
-  { name: 'Isya', time: '19.07', state: 'nanti' },
-];
+// Ubin bertanda "contoh" (niat pekan, tidur, jurnal) tersambung di M6–M7.
 
 const INTENT_LABEL: Record<Intent, string> = { belajar: 'Belajar', hiburan: 'Hiburan', lainnya: 'Lainnya' };
 
@@ -157,35 +151,7 @@ export default function Beranda() {
         </Tile>
       ) : null}
 
-      <Tile wide>
-        <View className="flex-row items-center justify-between">
-          <Kicker color={c.accent} label="Shalat" sample />
-          <View className="flex-row items-center gap-1.5">
-            <Text weight="bold">Ashar</Text>
-            <Text variant="small">15.07</Text>
-          </View>
-        </View>
-        <View className="flex-row gap-1.5">
-          {PRAYERS.map((p) => (
-            <View
-              key={p.name}
-              accessibilityLabel={`${p.name} ${p.time}, ${p.state}`}
-              className={`min-h-[76px] flex-1 items-center justify-center rounded-xl border px-0.5 ${
-                p.done ? 'border-transparent bg-accent-soft' : p.due ? 'border-dawn-bar bg-dawn-soft' : 'border-line bg-surface-2'
-              }`}>
-              <Text weight="bold" size={12}>
-                {p.name}
-              </Text>
-              <Text size={12} tone="muted">
-                {p.time}
-              </Text>
-              <Text className="text-center" weight="semibold" size={11} tone={p.done ? 'accent' : p.due ? 'dawn' : 'muted'}>
-                {p.state}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </Tile>
+      <PrayerTile />
 
       <TileRow>
         <Tile>

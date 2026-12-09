@@ -14,6 +14,7 @@ import { computeBaseline, observationState, parseMonitorEvents } from '@/lib/mon
 import UsageMonitor, { type MonitorRule } from '../../modules/usage-monitor';
 import { db } from './client';
 import { getSetting, setSetting } from './data';
+import { importPrayerEvents, pushPrayerSchedule, refreshPlace } from './prayer';
 import { newRow } from './rows';
 import { appRule, baseline, monitorGap, usageSession } from './schema';
 
@@ -21,7 +22,7 @@ const SYNC_EVERY_MS = 30_000;
 
 export function importMonitorEvents() {
   const lines = UsageMonitor.drainEvents();
-  if (lines.length === 0) return { sessions: 0, intents: 0, gaps: 0, invalid: 0 };
+  if (lines.length === 0) return { sessions: 0, intents: 0, gaps: 0, prayers: 0, invalid: 0 };
   const parsed = parseMonitorEvents(lines);
 
   db.transaction((tx) => {
@@ -38,7 +39,8 @@ export function importMonitorEvents() {
       tx.insert(monitorGap).values({ ...newRow(), ...g }).onConflictDoNothing().run();
     }
   });
-  return { sessions: parsed.sessions.length, intents: parsed.intents.length, gaps: parsed.gaps.length, invalid: parsed.invalid };
+  importPrayerEvents(parsed.prayers);
+  return { sessions: parsed.sessions.length, intents: parsed.intents.length, gaps: parsed.gaps.length, prayers: parsed.prayers.length, invalid: parsed.invalid };
 }
 
 /** Observasi berjalan sampai baseline tersimpan. */
@@ -103,9 +105,12 @@ export function useMonitorSync() {
     };
     try {
       pushMonitorConfig();
+      pushPrayerSchedule();
     } catch (e) {
-      if (__DEV__) console.warn('[monitor] kirim aturan gagal', e);
+      if (__DEV__) console.warn('[monitor] kirim aturan/jadwal gagal', e);
     }
+    // Lokasi diperbarui diam-diam bila izin sudah ada (tanpa memunculkan dialog).
+    refreshPlace(false).catch(() => {});
     sync();
     const id = setInterval(sync, SYNC_EVERY_MS);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && sync());

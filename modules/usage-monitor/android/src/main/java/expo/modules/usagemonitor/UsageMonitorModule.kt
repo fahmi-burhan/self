@@ -56,6 +56,13 @@ class UsageMonitorModule : Module() {
       prefs.observation = observation
     }
 
+    /** Jadwal shalat (JSON array {day, prayer, label, at}) dan nyala/mati notifikasinya. */
+    Function("setPrayerSchedule") { json: String, enabled: Boolean ->
+      PrayerAlarm.setSchedule(context, json, enabled)
+    }
+
+    Function("canScheduleExactAlarms") { PrayerAlarm.canExact(context) }
+
     Function("start") {
       Prefs(context).enabled = true
       MonitorService.start(context, "manual")

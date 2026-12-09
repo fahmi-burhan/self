@@ -23,7 +23,7 @@ export type TimelineItem = {
 export type TimelineInput = {
   habits: { id: string; name: string; alias: string | null; hidden: boolean; kind: 'baik' | 'buruk' | 'netral'; form: 'titik' | 'durasi' }[];
   habitLogs: { id: string; habitId: string; startAt: number; endAt: number | null; note: string | null }[];
-  prayers: { id: string; prayer: 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya'; at: number; place: 'masjid' | 'lain'; congregation: boolean; qabliyah: boolean }[];
+  prayers: { id: string; prayer: 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya'; at: number; place: 'masjid' | 'lain' | null; congregation: boolean | null; qabliyah: boolean }[];
   sleeps: { id: string; startAt: number; endAt: number; kind: 'malam' | 'pagi' | 'siang'; source: string }[];
   sessions: { id: string; label: string; startAt: number; endAt: number; intent: string | null; pip: boolean }[];
   gaps: { id: string; startAt: number; endAt: number }[];
@@ -65,7 +65,11 @@ export function buildTimeline(day: string, input: TimelineInput): TimelineItem[]
 
   for (const p of input.prayers) {
     if (!overlaps(p.at, p.at + POINT_MS)) continue;
-    const parts = [p.place === 'masjid' ? 'Masjid' : null, p.congregation ? 'jamaah' : 'sendiri', p.qabliyah ? 'qabliyah' : null];
+    const parts =
+      p.place === null && p.congregation === null
+        ? ['tempat belum diisi']
+        : [p.place === 'masjid' ? 'Masjid' : null, p.congregation ? 'jamaah' : 'sendiri'];
+    if (p.qabliyah) parts.push('qabliyah');
     const meta = parts.filter(Boolean).join(' · ');
     items.push({
       id: p.id,

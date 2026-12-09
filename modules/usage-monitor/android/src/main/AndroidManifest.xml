@@ -9,6 +9,10 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- Alarm tepat waktu untuk waktu shalat. USE_EXACT_ALARM (Android 13+) otomatis diberikan;
+       perlu ditinjau ulang terhadap kebijakan Play Store di Fase 4. -->
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
   <application>
     <service
@@ -31,6 +35,10 @@
 
     <receiver
       android:name="expo.modules.usagemonitor.ActionReceiver"
+      android:exported="false" />
+
+    <receiver
+      android:name="expo.modules.usagemonitor.PrayerReceiver"
       android:exported="false" />
 
     <activity

@@ -8,7 +8,8 @@ import { useMonitorStatus } from '@/components/MonitorSync';
 import { Chip, ChipRow, IconButton, Screen, Text, Tile, useToast } from '@/components/ui';
 import { setSetting, updateAppRule, useAppRules, useSetting } from '@/db/data';
 import { pushMonitorConfig, startMonitor, stopMonitor } from '@/db/monitor';
-import { dayKey, shortDay } from '@/lib/days';
+import { pushPrayerSchedule, refreshPlace, type SavedPlace } from '@/db/prayer';
+import { dayKey, hm, shortDay } from '@/lib/days';
 import { observationState } from '@/lib/monitor';
 import { useColors } from '@/theme';
 
@@ -87,6 +88,24 @@ export default function Aturan() {
   const perm = usePermissions();
   const today = dayKey();
   const obs = observationState(observationStart, today);
+  const place = useSetting<SavedPlace | null>('prayerPlace', null);
+  const prayerNotif = useSetting('prayerNotif', true);
+  const correction = useSetting('prayerCorrection', 0);
+  const [locating, setLocating] = useState(false);
+
+  const updatePlace = async () => {
+    setLocating(true);
+    const r = await refreshPlace(true);
+    setLocating(false);
+    toast(
+      { tersimpan: 'Lokasi tersimpan; jadwal shalat diperbarui.', sama: 'Lokasi tidak berubah.', 'tanpa-izin': 'Izin lokasi belum diberikan.', gagal: 'Lokasi belum bisa diambil. Coba di luar ruangan.' }[r],
+    );
+  };
+
+  const changePrayer = (key: 'prayerNotif' | 'prayerCorrection', value: unknown) => {
+    setSetting(key, value);
+    pushPrayerSchedule();
+  };
 
   const toggleLock = async (next: boolean) => {
     if (!next) {
@@ -182,6 +201,44 @@ export default function Aturan() {
           )}
         </Tile>
       ))}
+
+      <Tile wide>
+        <Text variant="kicker">Shalat</Text>
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Lokasi jadwal</Text>
+            <Text variant="small">
+              {place ? `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)} · diperbarui ${shortDay(dayKey(place.updatedAt), today).toLowerCase()} ${hm(place.updatedAt)}` : 'Belum ada'}
+            </Text>
+          </View>
+          <Chip label={locating ? 'Mengambil…' : place ? 'Perbarui' : 'Ambil lokasi'} onPress={locating ? undefined : updatePlace} />
+        </View>
+        <Text variant="small">Lokasi kasar (±1 km), hanya disimpan di HP. Diperbarui otomatis saat pindah lebih dari 20 km.</Text>
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Notifikasi waktu shalat</Text>
+            <Text variant="small">{UsageMonitor.canScheduleExactAlarms() ? 'Tepat waktu' : 'Bisa terlambat beberapa menit'}</Text>
+          </View>
+          <Switch
+            value={prayerNotif}
+            onValueChange={(v) => changePrayer('prayerNotif', v)}
+            accessibilityLabel="Notifikasi waktu shalat"
+            trackColor={{ false: c.line, true: c.accent }}
+            thumbColor={c.surface}
+          />
+        </View>
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Koreksi menit</Text>
+            <Text variant="small">Metode Kemenag (20°/18°, ihtiyat 2 menit)</Text>
+          </View>
+          <IconButton icon={Minus} label="Kurangi koreksi" onPress={() => changePrayer('prayerCorrection', Math.max(-10, correction - 1))} />
+          <Text weight="bold" className="w-12 text-center">
+            {correction > 0 ? `+${correction}` : correction}
+          </Text>
+          <IconButton icon={Plus} label="Tambah koreksi" onPress={() => changePrayer('prayerCorrection', Math.min(10, correction + 1))} />
+        </View>
+      </Tile>
 
       <Tile wide>
         <Text variant="kicker">Privasi</Text>

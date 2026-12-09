@@ -8,6 +8,8 @@ import org.json.JSONObject
 /** Menyalakan ulang pemantau setelah HP restart atau aplikasi diperbarui. */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
+    // Alarm hilang saat HP mati; jadwalkan ulang shalat berikutnya.
+    PrayerAlarm.scheduleNext(context)
     if (!Prefs(context).enabled) return
     MonitorLog.append(context, "BOOT ${intent.action?.substringAfterLast('.')}")
     try {

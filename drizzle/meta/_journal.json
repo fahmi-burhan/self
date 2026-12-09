@@ -15,6 +15,13 @@
       "when": 1796827423114,
       "tag": "0001_monitor",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796828138934,
+      "tag": "0002_prayer_place_optional",
+      "breakpoints": true
     }
   ]
 }

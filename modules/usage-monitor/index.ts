@@ -22,6 +22,9 @@ type UsageMonitorNative = {
   openAppSettings(): void;
   /** rulesJson = JSON.stringify(MonitorRule[]) */
   setConfig(rulesJson: string, observation: boolean): void;
+  /** json = JSON.stringify({day, prayer, label, at}[]) */
+  setPrayerSchedule(json: string, enabled: boolean): void;
+  canScheduleExactAlarms(): boolean;
   start(): void;
   stop(): void;
   getStatus(): MonitorStatus;

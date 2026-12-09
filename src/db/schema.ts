@@ -106,8 +106,9 @@ export const prayerLog = sqliteTable(
     day: text('day').notNull(),
     prayer: text('prayer', { enum: ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'] }).notNull(),
     at: integer('at').notNull(),
-    place: text('place', { enum: ['masjid', 'lain'] }).notNull(),
-    congregation: integer('congregation', { mode: 'boolean' }).notNull(),
+    // kosong = "Sudah shalat" diketuk tapi tempat belum dipilih
+    place: text('place', { enum: ['masjid', 'lain'] }),
+    congregation: integer('congregation', { mode: 'boolean' }),
     qabliyah: integer('qabliyah', { mode: 'boolean' }).notNull().default(false),
     badiyah: integer('badiyah', { mode: 'boolean' }).notNull().default(false),
     note: text('note'),

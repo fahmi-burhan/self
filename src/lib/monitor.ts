@@ -10,6 +10,14 @@ const INTENTS: readonly string[] = ['belajar', 'hiburan', 'lainnya'];
 export type ParsedSession = { packageName: string; label: string; startAt: number; endAt: number; pip: boolean; intent: Intent | null };
 export type ParsedIntent = { packageName: string; startAt: number; intent: Intent };
 export type ParsedGap = { startAt: number; endAt: number };
+export type ParsedPrayer = {
+  day: string;
+  prayer: 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya';
+  at: number;
+  place: 'masjid' | 'lain' | null;
+  congregation: boolean | null;
+};
+const PRAYER_NAMES: readonly string[] = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -18,6 +26,7 @@ export function parseMonitorEvents(lines: string[]) {
   const sessions: ParsedSession[] = [];
   const intents: ParsedIntent[] = [];
   const gaps: ParsedGap[] = [];
+  const prayers: ParsedPrayer[] = [];
   let invalid = 0;
 
   for (const line of lines) {
@@ -35,11 +44,26 @@ export function parseMonitorEvents(lines: string[]) {
       intents.push({ packageName: e.pkg, startAt: e.start, intent: e.intent as Intent });
     } else if (e.type === 'gap' && isNum(e.from) && isNum(e.to) && e.to > e.from) {
       gaps.push({ startAt: e.from, endAt: e.to });
+    } else if (
+      e.type === 'prayer' &&
+      typeof e.day === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(e.day) &&
+      typeof e.prayer === 'string' &&
+      PRAYER_NAMES.includes(e.prayer) &&
+      isNum(e.at)
+    ) {
+      prayers.push({
+        day: e.day,
+        prayer: e.prayer as ParsedPrayer['prayer'],
+        at: e.at,
+        place: e.place === 'masjid' || e.place === 'lain' ? e.place : null,
+        congregation: typeof e.congregation === 'boolean' ? e.congregation : null,
+      });
     } else {
       invalid++;
     }
   }
-  return { sessions, intents, gaps, invalid };
+  return { sessions, intents, gaps, prayers, invalid };
 }
 
 type SessionLike = { label: string; startAt: number; endAt: number; intent: string | null };
