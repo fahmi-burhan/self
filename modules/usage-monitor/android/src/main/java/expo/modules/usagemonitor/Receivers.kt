@@ -10,6 +10,7 @@ class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     // Alarm hilang saat HP mati; jadwalkan ulang shalat berikutnya.
     PrayerAlarm.scheduleNext(context)
+    Reminder.scheduleNext(context)
     if (!Prefs(context).enabled) return
     MonitorLog.append(context, "BOOT ${intent.action?.substringAfterLast('.')}")
     try {

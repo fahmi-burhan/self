@@ -60,6 +60,17 @@ export const usageSession = sqliteTable(
   ],
 );
 
+/** Layar nyala/mati, bahan perkiraan tidur (M6). Disimpan 30 hari. */
+export const screenEvent = sqliteTable(
+  'screen_event',
+  {
+    ...meta,
+    at: integer('at').notNull(),
+    on: integer('on', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [uniqueIndex('screen_event_at_idx').on(t.at, t.on)],
+);
+
 /** Rentang waktu saat pemantau tidak berjalan (ditampilkan jujur sebagai "tidak tercatat"). */
 export const monitorGap = sqliteTable(
   'monitor_gap',

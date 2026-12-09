@@ -5,14 +5,16 @@ import { View } from 'react-native';
 
 import { LogHabitSheet } from '@/components/LogHabitSheet';
 import { PrayerTile } from '@/components/PrayerTile';
+import { SleepTile } from '@/components/SleepTile';
 import { useMonitorStatus } from '@/components/MonitorSync';
 import { Button, Chip, ChipRow, IconButton, Screen, Text, Tile, TileRow, useToast } from '@/components/ui';
 import { setSessionIntent, useDaySessions, useHabits, useSetting } from '@/db/data';
 import { dayKey, formatDay, formatDuration, hm, shortDay } from '@/lib/days';
+import { formatHijri, toHijri } from '@/lib/hijri';
 import { dayTotals, observationState, type Intent } from '@/lib/monitor';
 import { useColors } from '@/theme';
 
-// Ubin bertanda "contoh" (niat pekan, tidur, jurnal) tersambung di M6–M7.
+// Ubin bertanda "contoh" (niat pekan, jurnal) tersambung di M7.
 
 const INTENT_LABEL: Record<Intent, string> = { belajar: 'Belajar', hiburan: 'Hiburan', lainnya: 'Lainnya' };
 
@@ -83,6 +85,7 @@ export default function Beranda() {
   const habits = useHabits();
   const [sheet, setSheet] = useState<{ habitId: string | null } | null>(null);
   const today = dayKey();
+  const hijriCorrection = useSetting('hijriCorrection', 0);
   const sessions = useDaySessions(today);
   const totals = dayTotals(today, sessions);
   const unlabeled = sessions.filter((s) => s.intent === null);
@@ -90,7 +93,7 @@ export default function Beranda() {
   return (
     <Screen
       title={formatDay(today, today).split(' · ')[1]}
-      subtitle="Ubin bertanda contoh belum tersambung"
+      subtitle={`±${formatHijri(toHijri(today, hijriCorrection))}`}
       right={<IconButton icon={Settings} label="Aturan" onPress={() => router.push('/aturan')} />}>
       <MonitorBanner />
 
@@ -154,13 +157,7 @@ export default function Beranda() {
       <PrayerTile />
 
       <TileRow>
-        <Tile>
-          <Kicker color={c.ink} label="Tidur" sample />
-          <Text variant="big">
-            5<Text variant="small">j </Text>10<Text variant="small">m</Text>
-          </Text>
-          <Text variant="small">22.48 – 03.58</Text>
-        </Tile>
+        <SleepTile />
         <Tile onPress={() => router.navigate('/catatan')} accessibilityLabel="Buka jurnal">
           <Kicker color={c.accent + '73'} label="Jurnal" sample />
           <Text weight="semibold">Belum ditulis</Text>

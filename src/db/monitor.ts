@@ -16,6 +16,7 @@ import { db } from './client';
 import { getSetting, setSetting } from './data';
 import { importPrayerEvents, pushPrayerSchedule, refreshPlace } from './prayer';
 import { newRow } from './rows';
+import { ensureNightEstimates, importFasts, importScreens, importSleeps, pushReminders } from './sleep';
 import { appRule, baseline, monitorGap, usageSession } from './schema';
 
 const SYNC_EVERY_MS = 30_000;
@@ -40,6 +41,9 @@ export function importMonitorEvents() {
     }
   });
   importPrayerEvents(parsed.prayers);
+  importScreens(parsed.screens);
+  importSleeps(parsed.sleeps);
+  importFasts(parsed.fasts);
   return { sessions: parsed.sessions.length, intents: parsed.intents.length, gaps: parsed.gaps.length, prayers: parsed.prayers.length, invalid: parsed.invalid };
 }
 
@@ -99,6 +103,7 @@ export function useMonitorSync() {
       try {
         importMonitorEvents();
         finishObservationIfDue();
+        ensureNightEstimates();
       } catch (e) {
         if (__DEV__) console.warn('[monitor] sinkronisasi gagal', e);
       }
@@ -106,6 +111,7 @@ export function useMonitorSync() {
     try {
       pushMonitorConfig();
       pushPrayerSchedule();
+      pushReminders();
     } catch (e) {
       if (__DEV__) console.warn('[monitor] kirim aturan/jadwal gagal', e);
     }

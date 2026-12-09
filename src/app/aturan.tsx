@@ -9,6 +9,8 @@ import { Chip, ChipRow, IconButton, Screen, Text, Tile, useToast } from '@/compo
 import { setSetting, updateAppRule, useAppRules, useSetting } from '@/db/data';
 import { pushMonitorConfig, startMonitor, stopMonitor } from '@/db/monitor';
 import { pushPrayerSchedule, refreshPlace, type SavedPlace } from '@/db/prayer';
+import { pushReminders } from '@/db/sleep';
+import { formatHijri, toHijri } from '@/lib/hijri';
 import { dayKey, hm, shortDay } from '@/lib/days';
 import { observationState } from '@/lib/monitor';
 import { useColors } from '@/theme';
@@ -92,6 +94,12 @@ export default function Aturan() {
   const prayerNotif = useSetting('prayerNotif', true);
   const correction = useSetting('prayerCorrection', 0);
   const [locating, setLocating] = useState(false);
+  const hijriCorrection = useSetting('hijriCorrection', 0);
+  const fastReminder = useSetting('fastReminder', true);
+  const changeCalendar = (key: 'hijriCorrection' | 'fastReminder', value: unknown) => {
+    setSetting(key, value);
+    pushReminders();
+  };
 
   const updatePlace = async () => {
     setLocating(true);
@@ -237,6 +245,35 @@ export default function Aturan() {
             {correction > 0 ? `+${correction}` : correction}
           </Text>
           <IconButton icon={Plus} label="Tambah koreksi" onPress={() => changePrayer('prayerCorrection', Math.min(10, correction + 1))} />
+        </View>
+      </Tile>
+
+      <Tile wide>
+        <Text variant="kicker">Kalender & puasa sunnah</Text>
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Koreksi Hijriah</Text>
+            <Text variant="small">Hari ini: {formatHijri(toHijri(today, hijriCorrection))}</Text>
+          </View>
+          <IconButton icon={Minus} label="Kurangi koreksi Hijriah" onPress={() => changeCalendar('hijriCorrection', Math.max(-2, hijriCorrection - 1))} />
+          <Text weight="bold" className="w-10 text-center">
+            {hijriCorrection > 0 ? `+${hijriCorrection}` : hijriCorrection}
+          </Text>
+          <IconButton icon={Plus} label="Tambah koreksi Hijriah" onPress={() => changeCalendar('hijriCorrection', Math.min(2, hijriCorrection + 1))} />
+        </View>
+        <Text variant="small">Sesuaikan dengan ketetapan Kemenag bila tanggalnya berbeda.</Text>
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Pengingat puasa sunnah</Text>
+            <Text variant="small">Senin, Kamis, Ayyamul Bidh · pukul 20.00 malam sebelumnya</Text>
+          </View>
+          <Switch
+            value={fastReminder}
+            onValueChange={(v) => changeCalendar('fastReminder', v)}
+            accessibilityLabel="Pengingat puasa sunnah"
+            trackColor={{ false: c.line, true: c.accent }}
+            thumbColor={c.surface}
+          />
         </View>
       </Tile>
 

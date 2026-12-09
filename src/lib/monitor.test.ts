@@ -31,6 +31,23 @@ describe('parseMonitorEvents', () => {
     expect(r.invalid).toBe(1);
   });
 
+  it('kejadian layar, tidur terkonfirmasi, dan jawaban puasa', () => {
+    const r = parseMonitorEvents([
+      JSON.stringify({ type: 'screen', at: 100, on: false }),
+      JSON.stringify({ type: 'screen', at: 900, on: true }),
+      JSON.stringify({ type: 'sleep', start: 100, end: 900, kind: 'malam', source: 'terkonfirmasi' }),
+      JSON.stringify({ type: 'fast', day: '2026-12-14', choice: 'niat' }),
+      JSON.stringify({ type: 'fast', day: '2026-12-17', choice: 'mungkin' }), // pilihan tidak dikenal
+    ]);
+    expect(r.screens).toEqual([
+      { at: 100, on: false },
+      { at: 900, on: true },
+    ]);
+    expect(r.sleeps).toEqual([{ startAt: 100, endAt: 900, kind: 'malam', source: 'terkonfirmasi' }]);
+    expect(r.fasts).toEqual([{ day: '2026-12-14', choice: 'niat' }]);
+    expect(r.invalid).toBe(1);
+  });
+
   it('baris rusak dilewati dan dihitung, tidak menggagalkan yang lain', () => {
     const r = parseMonitorEvents([
       'bukan json',

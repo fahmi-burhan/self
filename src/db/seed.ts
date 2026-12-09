@@ -23,12 +23,22 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   lockEnabled: true,
 };
 
+/** Kebiasaan yang ditambahkan aplikasi setelah rilis awal; dibuat bila belum ada (dicari dari nama). */
+const ADDED_HABITS = [{ name: 'Puasa sunnah', kind: 'baik', form: 'titik', sortOrder: 3 }] as const;
+
 /** Isi data awal sekali saja, saat tabelnya masih kosong. Aman dipanggil berulang. */
 export function seedIfEmpty() {
   const [{ n: habits }] = db.select({ n: count() }).from(habit).all();
   if (habits === 0) {
     db.insert(habit)
       .values(DEFAULT_HABITS.map((h, i) => ({ ...newRow(), ...h, hidden: 'hidden' in h ? h.hidden : false, sortOrder: i })))
+      .run();
+  }
+  const names = new Set(db.select({ name: habit.name }).from(habit).all().map((h) => h.name));
+  const missingHabits = ADDED_HABITS.filter((h) => !names.has(h.name));
+  if (missingHabits.length) {
+    db.insert(habit)
+      .values(missingHabits.map((h) => ({ ...newRow(), ...h })))
       .run();
   }
   const [{ n: rules }] = db.select({ n: count() }).from(appRule).all();

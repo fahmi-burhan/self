@@ -86,6 +86,12 @@ class MonitorService : Service() {
     super.onDestroy()
   }
 
+  /** Layar nyala/mati: untuk perkiraan tidur (Kotlin) dan dikirim ke aplikasi. */
+  private fun screen(at: Long, on: Boolean) {
+    SleepCheck.record(this, at, on)
+    EventQueue.append(this, JSONObject().put("type", "screen").put("at", at).put("on", on))
+  }
+
   private fun tick() {
     val prefs = Prefs(this)
     val rules = prefs.rules
@@ -171,11 +177,20 @@ class MonitorService : Service() {
         }
         UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
           endSession(e.timeStamp)
+          screen(e.timeStamp, false)
           MonitorLog.append(this, "SCREEN mati ${hm(e.timeStamp)}")
         }
-        UsageEvents.Event.SCREEN_INTERACTIVE -> MonitorLog.append(this, "SCREEN nyala ${hm(e.timeStamp)}")
+        UsageEvents.Event.SCREEN_INTERACTIVE -> {
+          screen(e.timeStamp, true)
+          MonitorLog.append(this, "SCREEN nyala ${hm(e.timeStamp)}")
+        }
         UsageEvents.Event.KEYGUARD_SHOWN -> endSession(e.timeStamp)
       }
+    }
+
+    // Konfirmasi tidur ditawarkan saat layar menyala (pagi, setelah Subuh).
+    if (getSystemService(android.os.PowerManager::class.java).isInteractive) {
+      try { SleepCheck.maybeAsk(this, now) } catch (e: Exception) { MonitorLog.append(this, "ERROR sleep ${e.javaClass.simpleName}") }
     }
 
     val curPkg = current

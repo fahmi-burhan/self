@@ -18,6 +18,10 @@ export type ParsedPrayer = {
   congregation: boolean | null;
 };
 const PRAYER_NAMES: readonly string[] = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+export type ParsedScreen = { at: number; on: boolean };
+export type ParsedSleep = { startAt: number; endAt: number; kind: 'malam' | 'pagi'; source: 'terkonfirmasi' };
+export type ParsedFast = { day: string; choice: 'niat' | 'tidak' };
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -27,6 +31,9 @@ export function parseMonitorEvents(lines: string[]) {
   const intents: ParsedIntent[] = [];
   const gaps: ParsedGap[] = [];
   const prayers: ParsedPrayer[] = [];
+  const screens: ParsedScreen[] = [];
+  const sleeps: ParsedSleep[] = [];
+  const fasts: ParsedFast[] = [];
   let invalid = 0;
 
   for (const line of lines) {
@@ -59,11 +66,17 @@ export function parseMonitorEvents(lines: string[]) {
         place: e.place === 'masjid' || e.place === 'lain' ? e.place : null,
         congregation: typeof e.congregation === 'boolean' ? e.congregation : null,
       });
+    } else if (e.type === 'screen' && isNum(e.at) && typeof e.on === 'boolean') {
+      screens.push({ at: e.at, on: e.on });
+    } else if (e.type === 'sleep' && isNum(e.start) && isNum(e.end) && e.end > e.start && (e.kind === 'malam' || e.kind === 'pagi')) {
+      sleeps.push({ startAt: e.start, endAt: e.end, kind: e.kind, source: 'terkonfirmasi' });
+    } else if (e.type === 'fast' && typeof e.day === 'string' && DAY_RE.test(e.day) && (e.choice === 'niat' || e.choice === 'tidak')) {
+      fasts.push({ day: e.day, choice: e.choice });
     } else {
       invalid++;
     }
   }
-  return { sessions, intents, gaps, prayers, invalid };
+  return { sessions, intents, gaps, prayers, screens, sleeps, fasts, invalid };
 }
 
 type SessionLike = { label: string; startAt: number; endAt: number; intent: string | null };

@@ -43,6 +43,14 @@
       android:name="expo.modules.usagemonitor.PrayerReceiver"
       android:exported="false" />
 
+    <receiver
+      android:name="expo.modules.usagemonitor.SleepReceiver"
+      android:exported="false" />
+
+    <receiver
+      android:name="expo.modules.usagemonitor.ReminderReceiver"
+      android:exported="false" />
+
     <activity
       android:name="expo.modules.usagemonitor.StopActivity"
       android:exported="false"
