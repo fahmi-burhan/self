@@ -3,6 +3,7 @@ import { Fingerprint } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
 
+import { useSetting } from '@/db/data';
 import { useColors } from '@/theme';
 
 import { Button, Text } from './ui';
@@ -16,10 +17,15 @@ const RELOCK_AFTER_MS = 60_000;
  */
 export function LockGate({ children }: { children: ReactNode }) {
   const c = useColors();
+  const enabled = useSetting('lockEnabled', true);
   const [unlocked, setUnlocked] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const busy = useRef(false);
   const backgroundAt = useRef<number | null>(null);
+  const unlockedRef = useRef(false);
+  useEffect(() => {
+    unlockedRef.current = unlocked;
+  }, [unlocked]);
 
   const unlock = useCallback(async () => {
     if (busy.current) return;
@@ -51,7 +57,8 @@ export function LockGate({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    unlock();
+    if (!enabled) return;
+    if (!unlockedRef.current) unlock();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') backgroundAt.current = Date.now();
       if (s === 'active' && backgroundAt.current && Date.now() - backgroundAt.current > RELOCK_AFTER_MS) {
@@ -61,9 +68,9 @@ export function LockGate({ children }: { children: ReactNode }) {
       if (s === 'active') backgroundAt.current = null;
     });
     return () => sub.remove();
-  }, [unlock]);
+  }, [unlock, enabled]);
 
-  if (unlocked) return <>{children}</>;
+  if (!enabled || unlocked) return <>{children}</>;
 
   return (
     <View className="flex-1 items-center justify-center gap-4 bg-bg px-8">

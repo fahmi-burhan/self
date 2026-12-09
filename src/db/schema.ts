@@ -1,0 +1,163 @@
+/**
+ * Skema database lokal Fase 1 (PRD §9).
+ *
+ * Konvensi (persiapan sync Fase 4):
+ * - setiap tabel punya `id` UUID (teks), `created_at`, `updated_at`, `deleted_at`
+ * - waktu disimpan sebagai epoch milidetik (integer)
+ * - `day` = tanggal lokal "YYYY-MM-DD" untuk data per hari (shalat, jurnal)
+ * - hapus = isi `deleted_at` (soft delete), bukan menghapus baris
+ */
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+const meta = {
+  id: text('id').primaryKey(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  deletedAt: integer('deleted_at'),
+};
+
+/** Pengaturan kunci-nilai (nilai disimpan sebagai JSON). */
+export const setting = sqliteTable(
+  'setting',
+  {
+    ...meta,
+    key: text('key').notNull(),
+    value: text('value').notNull(),
+  },
+  (t) => [uniqueIndex('setting_key_idx').on(t.key)],
+);
+
+/** Aturan pemantau per aplikasi (M4). */
+export const appRule = sqliteTable(
+  'app_rule',
+  {
+    ...meta,
+    packageName: text('package_name').notNull(),
+    label: text('label').notNull(),
+    mode: text('mode', { enum: ['niat', 'hiburan', 'catat'] }).notNull(),
+    sessionLimitSec: integer('session_limit_sec').notNull(),
+    dailyLimitSec: integer('daily_limit_sec'),
+  },
+  (t) => [uniqueIndex('app_rule_package_idx').on(t.packageName)],
+);
+
+/** Sesi aplikasi yang dipantau (M4). */
+export const usageSession = sqliteTable(
+  'usage_session',
+  {
+    ...meta,
+    packageName: text('package_name').notNull(),
+    label: text('label').notNull(),
+    startAt: integer('start_at').notNull(),
+    endAt: integer('end_at').notNull(),
+    intent: text('intent', { enum: ['belajar', 'hiburan', 'lainnya'] }),
+    pip: integer('pip', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [index('usage_session_start_idx').on(t.startAt)],
+);
+
+/** Daftar kebiasaan. `hidden` = tersamar: hanya `alias` yang tampil di luar aplikasi yang terbuka. */
+export const habit = sqliteTable('habit', {
+  ...meta,
+  name: text('name').notNull(),
+  alias: text('alias'),
+  hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+  kind: text('kind', { enum: ['baik', 'buruk', 'netral'] }).notNull(),
+  form: text('form', { enum: ['titik', 'durasi'] }).notNull(),
+  source: text('source', { enum: ['manual', 'turunan', 'otomatis'] }).notNull().default('manual'),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+/** Catatan kebiasaan. `endAt` kosong untuk kebiasaan berbentuk titik waktu. */
+export const habitLog = sqliteTable(
+  'habit_log',
+  {
+    ...meta,
+    habitId: text('habit_id')
+      .notNull()
+      .references(() => habit.id),
+    startAt: integer('start_at').notNull(),
+    endAt: integer('end_at'),
+    note: text('note'),
+  },
+  (t) => [index('habit_log_start_idx').on(t.startAt)],
+);
+
+/** Catatan shalat (M5). */
+export const prayerLog = sqliteTable(
+  'prayer_log',
+  {
+    ...meta,
+    day: text('day').notNull(),
+    prayer: text('prayer', { enum: ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'] }).notNull(),
+    at: integer('at').notNull(),
+    place: text('place', { enum: ['masjid', 'lain'] }).notNull(),
+    congregation: integer('congregation', { mode: 'boolean' }).notNull(),
+    qabliyah: integer('qabliyah', { mode: 'boolean' }).notNull().default(false),
+    badiyah: integer('badiyah', { mode: 'boolean' }).notNull().default(false),
+    note: text('note'),
+  },
+  (t) => [index('prayer_log_day_idx').on(t.day)],
+);
+
+/** Tidur (M6). */
+export const sleepLog = sqliteTable(
+  'sleep_log',
+  {
+    ...meta,
+    startAt: integer('start_at').notNull(),
+    endAt: integer('end_at').notNull(),
+    kind: text('kind', { enum: ['malam', 'pagi', 'siang'] }).notNull(),
+    source: text('source', { enum: ['estimasi', 'terkonfirmasi', 'manual'] }).notNull(),
+  },
+  (t) => [index('sleep_log_end_idx').on(t.endAt)],
+);
+
+/** Jurnal harian (M7): satu entri per hari. */
+export const journal = sqliteTable(
+  'journal',
+  {
+    ...meta,
+    day: text('day').notNull(),
+    body: text('body').notNull(),
+    prompt: text('prompt'),
+  },
+  (t) => [uniqueIndex('journal_day_idx').on(t.day)],
+);
+
+/** Refleksi muhasabah pekanan (M7). `weekStart` = Senin pekan itu. */
+export const reflection = sqliteTable(
+  'reflection',
+  {
+    ...meta,
+    weekStart: text('week_start').notNull(),
+    gratitude: text('gratitude'),
+    improve: text('improve'),
+    intention: text('intention'),
+  },
+  (t) => [uniqueIndex('reflection_week_idx').on(t.weekStart)],
+);
+
+/** Ringkasan 14 hari mode observasi (M4). */
+export const baseline = sqliteTable('baseline', {
+  ...meta,
+  startDay: text('start_day').notNull(),
+  endDay: text('end_day').notNull(),
+  data: text('data').notNull(),
+});
+
+/** Sampel mentah notifikasi bank (M8); hanya di HP, kedaluwarsa 90 hari. */
+export const notifSample = sqliteTable('notif_sample', {
+  ...meta,
+  packageName: text('package_name').notNull(),
+  postedAt: integer('posted_at').notNull(),
+  title: text('title'),
+  body: text('body'),
+  expiresAt: integer('expires_at').notNull(),
+});
+
+export type Habit = typeof habit.$inferSelect;
+export type HabitLog = typeof habitLog.$inferSelect;
+export type PrayerLog = typeof prayerLog.$inferSelect;
+export type SleepLog = typeof sleepLog.$inferSelect;
+export type UsageSession = typeof usageSession.$inferSelect;

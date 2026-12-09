@@ -5,14 +5,18 @@
   "dependencies": {
     "@expo-google-fonts/amiri": "^0.4.1",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
+    "@react-native-community/datetimepicker": "9.2.1",
+    "drizzle-orm": "^0.45.4",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.22",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-local-authentication": "~58.0.3",
     "expo-router": "~58.0.33",
     "expo-splash-screen": "~58.0.15",
+    "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "lucide-react-native": "^1.86.0",
@@ -32,6 +36,8 @@
     "@types/jest": "30.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "~19.3.0",
+    "babel-plugin-inline-import": "^3.0.0",
+    "drizzle-kit": "^0.31.11",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
     "tailwindcss": "^3.4.19",
@@ -53,6 +59,9 @@
       "/node_modules/",
       "/android/",
       "/modules/"
+    ],
+    "setupFiles": [
+      "./jest.setup.js"
     ]
   }
 }

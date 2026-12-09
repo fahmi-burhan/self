@@ -54,7 +54,9 @@
           "faceIDPermission": false
         }
       ],
-      "./plugins/with-windows-local-properties"
+      "./plugins/with-windows-local-properties",
+      "expo-sqlite",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

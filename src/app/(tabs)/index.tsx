@@ -3,10 +3,14 @@ import { Lock, Plus, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Chip, ChipRow, IconButton, Screen, Sheet, Text, Tile, TileRow, useToast } from '@/components/ui';
+import { LogHabitSheet } from '@/components/LogHabitSheet';
+import { Chip, ChipRow, IconButton, Screen, Text, Tile, TileRow } from '@/components/ui';
+import { useHabits } from '@/db/data';
+import { dayKey, formatDay } from '@/lib/days';
 import { useColors } from '@/theme';
 
-// M2: Beranda berisi data contoh agar tampilan bisa dinilai. Data asli tersambung di M3–M5.
+// Ubin shalat, hiburan, tidur, jurnal, dan tanpa niat masih data contoh; tersambung di M4–M7.
+// Catat cepat sudah menyimpan ke database (M3).
 const PRAYERS = [
   { name: 'Subuh', time: '04.05', state: 'Masjid · jamaah', done: true },
   { name: 'Dzuhur', time: '11.42', state: 'Jamaah', done: true },
@@ -14,7 +18,6 @@ const PRAYERS = [
   { name: 'Maghrib', time: '17.54', state: 'nanti' },
   { name: 'Isya', time: '19.07', state: 'nanti' },
 ];
-const HABITS = ['Dhuha', 'Tahajjud', 'Tilawah', 'Baca kitab', 'Tidur pagi'];
 
 function Dot({ color }: { color: string }) {
   return <View className="h-2 w-2 rounded-[3px]" style={{ backgroundColor: color }} />;
@@ -22,13 +25,14 @@ function Dot({ color }: { color: string }) {
 
 export default function Beranda() {
   const c = useColors();
-  const toast = useToast();
-  const [sheet, setSheet] = useState<string | null>(null);
+  const habits = useHabits();
+  const [sheet, setSheet] = useState<{ habitId: string | null } | null>(null);
+  const today = dayKey();
 
   return (
     <Screen
-      title="Rabu, 2 Desember"
-      subtitle="±21 Jumadil Akhir 1448 H · data contoh"
+      title={formatDay(today, today).split(' · ')[1]}
+      subtitle="Ubin selain Catat cepat masih data contoh"
       right={<IconButton icon={Settings} label="Aturan" onPress={() => router.push('/aturan')} />}>
       <Tile wide tone="soft">
         <Text variant="kicker">Niat pekan ini</Text>
@@ -118,29 +122,20 @@ export default function Beranda() {
       <Tile wide>
         <Text variant="kicker">Catat cepat</Text>
         <ChipRow>
-          {HABITS.map((h) => (
-            <Chip key={h} label={h} onPress={() => setSheet(h)} />
+          {habits.map((h) => (
+            <Chip
+              key={h.id}
+              label={h.hidden ? (h.alias ?? 'Tersamar') : h.name}
+              icon={h.hidden ? Lock : undefined}
+              onPress={() => setSheet({ habitId: h.id })}
+            />
           ))}
-          <Chip label="Kebiasaan A" icon={Lock} onPress={() => setSheet('Kebiasaan A')} />
-          <Chip label="Lainnya" icon={Plus} onPress={() => setSheet('Lainnya')} />
+          <Chip label="Pilih" icon={Plus} onPress={() => setSheet({ habitId: null })} />
         </ChipRow>
         <Text variant="small">Bisa diisi mundur, termasuk untuk kemarin.</Text>
       </Tile>
 
-      <Sheet visible={sheet !== null} onClose={() => setSheet(null)} title={`Catat: ${sheet ?? ''}`}>
-        <Text variant="small">Contoh bottom sheet. Penyimpanan ke database dibuat di M3.</Text>
-        <ChipRow>
-          <Chip label="Hari ini" selected />
-          <Chip label="Kemarin" />
-        </ChipRow>
-        <Button
-          label="Simpan"
-          onPress={() => {
-            toast(`${sheet} dicatat (contoh)`);
-            setSheet(null);
-          }}
-        />
-      </Sheet>
+      <LogHabitSheet visible={sheet !== null} onClose={() => setSheet(null)} habits={habits} habitId={sheet?.habitId} />
     </Screen>
   );
 }
