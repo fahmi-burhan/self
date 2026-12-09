@@ -51,7 +51,8 @@ export async function refreshPlace(ask = false): Promise<'tersimpan' | 'sama' | 
     : await PermissionsAndroid.check(COARSE);
   if (!granted) return 'tanpa-izin';
   try {
-    const pos = await UsageMonitor.getCoarseLocation();
+    // Layanan lokasi bisa lama tanpa sinyal; jangan biarkan tombol menunggu tanpa batas.
+    const pos = await Promise.race([UsageMonitor.getCoarseLocation(), new Promise<null>((r) => setTimeout(() => r(null), 20_000))]);
     if (!pos) return 'gagal';
     const next: Place = { lat: round(pos.lat), lng: round(pos.lng) };
     const saved = getSetting<SavedPlace | null>('prayerPlace', null);
