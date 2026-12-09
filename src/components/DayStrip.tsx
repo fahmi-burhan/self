@@ -7,7 +7,7 @@ import { useColors, type Palette } from '@/theme';
 import { Text } from './ui';
 
 const color = (kind: TimelineKind, c: Palette) =>
-  ({ shalat: c.accent, tidur: c.ink, app: c['dawn-bar'], habit: c.accent + '66' })[kind];
+  ({ shalat: c.accent, tidur: c.ink, app: c['dawn-bar'], habit: c.accent + '66', gap: c.warn + '59' })[kind];
 
 /** Garis hari 24 jam (unsur Ubin): setiap catatan jadi segmen sesuai jam dan warnanya. */
 export function DayStrip({ day, items, now }: { day: string; items: TimelineItem[]; now?: number }) {

@@ -3,23 +3,30 @@ import { requireNativeModule } from 'expo';
 export type MonitorStatus = {
   running: boolean;
   enabled: boolean;
-  thresholdSec: number;
+  observation: boolean;
   /** epoch ms tick terakhir; 0 bila belum pernah */
   lastTick: number;
-  /** nama aplikasi target yang sedang di depan, atau null */
+  /** nama aplikasi yang sedang di depan (punya aturan), atau null */
   currentApp: string | null;
-  /** epoch ms awal sesi aplikasi yang sedang di depan */
+  currentIntent: 'belajar' | 'hiburan' | 'lainnya' | null;
+  /** epoch ms awal sesi yang sedang berjalan */
   since: number;
 };
+
+export type MonitorRule = { package: string; label: string; mode: 'niat' | 'hiburan' | 'catat'; limitSec: number };
 
 type UsageMonitorNative = {
   hasUsageAccess(): boolean;
   openUsageAccessSettings(): void;
   isIgnoringBatteryOptimizations(): boolean;
   openAppSettings(): void;
-  start(thresholdSec: number): void;
+  /** rulesJson = JSON.stringify(MonitorRule[]) */
+  setConfig(rulesJson: string, observation: boolean): void;
+  start(): void;
   stop(): void;
   getStatus(): MonitorStatus;
+  /** Ambil dan kosongkan antrean kejadian (satu JSON per baris). */
+  drainEvents(): string[];
   /** baris log terbaru lebih dulu */
   getLog(limit: number): string[];
   clearLog(): void;

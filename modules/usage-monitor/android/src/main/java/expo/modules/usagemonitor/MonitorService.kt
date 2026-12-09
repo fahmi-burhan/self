@@ -10,18 +10,25 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import org.json.JSONObject
 
 /**
- * Foreground service yang setiap TICK_MS membaca UsageEvents untuk mengetahui aplikasi
- * di layar depan, mencatat sesi aplikasi target, dan mengirim teguran bila sesi melewati batas.
+ * Foreground service yang setiap TICK_MS membaca UsageEvents untuk mengetahui aplikasi di layar,
+ * mencatat sesi aplikasi yang punya aturan ke antrean, dan mengirim pertanyaan niat / teguran.
+ *
+ * Alur (PRD §5.2):
+ * - mode "niat": setelah batas → tanya niat. Bila dijawab hiburan → teguran tiap kelipatan batas berikutnya.
+ * - mode "hiburan": niat otomatis hiburan → teguran tiap kelipatan batas.
+ * - mode "catat": hanya dicatat.
+ * - mode observasi: pertanyaan niat tetap, teguran tidak dikirim.
  */
 class MonitorService : Service() {
   companion object {
     private const val TICK_MS = 15_000L
-    private const val MAX_BACKFILL_MS = 24 * 60 * 60_000L // riwayat disusul paling jauh 24 jam
-    private const val GAP_MS = 2 * 60_000L // jeda antar-cek > 2 menit dicatat
+    private const val MAX_BACKFILL_MS = 24 * 60 * 60_000L
+    private const val GAP_MS = 2 * 60_000L
     private const val MIN_SESSION_MS = 5_000L
-    private const val PIP_CONFIRM_MS = 3_000L // target masih tampil 3 detik setelah app lain di depan = jendela kecil
+    private const val PIP_CONFIRM_MS = 3_000L
     private const val HEARTBEAT_EVERY = 20 // 20 × 15 detik = 5 menit
     const val EXTRA_REASON = "reason"
 
@@ -65,8 +72,7 @@ class MonitorService : Service() {
     }
     if (!running) {
       running = true
-      val reason = intent?.getStringExtra(EXTRA_REASON) ?: "restart-sistem"
-      MonitorLog.append(this, "SERVICE_START $reason")
+      MonitorLog.append(this, "SERVICE_START ${intent?.getStringExtra(EXTRA_REASON) ?: "restart-sistem"}")
       handler.removeCallbacks(loop)
       handler.post(loop)
     }
@@ -82,40 +88,59 @@ class MonitorService : Service() {
 
   private fun tick() {
     val prefs = Prefs(this)
+    val rules = prefs.rules
+    val observation = prefs.observation
     val now = System.currentTimeMillis()
 
     if (prefs.lastTick > 0 && now - prefs.lastTick > GAP_MS) {
       if (ticks > 0) {
-        // Proses tetap hidup; jadwal cek tertunda karena CPU tidur. Kejadian disusul dari riwayat Android.
         MonitorLog.append(this, "TUNDA ${hm(prefs.lastTick)} → ${hm(now)} (HP tidur, riwayat disusul)")
       } else {
         MonitorLog.append(this, "GAP ${hm(prefs.lastTick)} → ${hm(now)} (pemantau sempat mati)")
+        EventQueue.append(this, JSONObject().put("type", "gap").put("from", prefs.lastTick).put("to", now))
       }
     }
 
     var from = prefs.lastQuery
     if (from <= 0L || now - from > MAX_BACKFILL_MS) from = now - TICK_MS
 
-    // Sesi aplikasi target dihitung selama activity-nya masih tampil:
-    // dari ACTIVITY_RESUMED sampai semua activity-nya ACTIVITY_STOPPED.
-    // Jendela kecil (PiP) membuat activity hanya PAUSED, tidak STOPPED, jadi tetap terhitung.
     var current = prefs.current
     var since = prefs.since
     var alerted = prefs.alerted
+    var intent = prefs.intent
+    var asked = prefs.asked
     val visible = prefs.visible.toMutableSet()
     var otherSince = prefs.otherSince
     var pip = prefs.pip
 
     fun endSession(t: Long) {
       val c = current
-      if (c != null && c in TARGETS && t - since >= MIN_SESSION_MS) {
+      val rule = c?.let { rules[it] }
+      if (c != null && rule != null && t - since >= MIN_SESSION_MS) {
+        val ev = JSONObject()
+          .put("type", "session")
+          .put("pkg", c)
+          .put("label", rule.label)
+          .put("start", since)
+          .put("end", t)
+          .put("pip", pip)
+        if (intent != null) ev.put("intent", intent)
+        EventQueue.append(this, ev)
+        if (intent == "hiburan") prefs.addHiburan(since, t - since)
         val note = if (pip) " (termasuk jendela kecil)" else ""
-        MonitorLog.append(this, "SESSION ${label(c)} ${hm(since)}–${hm(t)} ${(t - since) / 1000}s$note")
+        MonitorLog.append(this, "SESSION ${rule.label} ${hm(since)}–${hm(t)} ${(t - since) / 1000}s ${intent ?: "tanpa-niat"}$note")
+      }
+      if (c != null) {
+        Notifs.cancel(this, Notifs.ASK_ID)
+        Notifs.cancel(this, Notifs.ALERT_ID)
       }
       current = null
       visible.clear()
       otherSince = 0L
       pip = false
+      intent = null
+      asked = false
+      alerted = 0
     }
 
     val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
@@ -127,12 +152,12 @@ class MonitorService : Service() {
       val cls = e.className ?: ""
       when (e.eventType) {
         UsageEvents.Event.ACTIVITY_RESUMED -> {
-          if (pkg in TARGETS) {
+          if (pkg in rules) {
             if (pkg != current) {
               endSession(e.timeStamp)
               current = pkg
               since = e.timeStamp
-              alerted = 0
+              intent = if (rules[pkg]?.mode == "hiburan") "hiburan" else null
             }
             visible.add(cls)
             otherSince = 0L
@@ -153,33 +178,39 @@ class MonitorService : Service() {
       }
     }
 
-    // Aplikasi lain di depan, tapi target masih tampil > 3 detik: jendela kecil.
     val curPkg = current
     if (curPkg != null && !pip && otherSince > 0L && visible.isNotEmpty() && now - otherSince > PIP_CONFIRM_MS) {
       pip = true
-      MonitorLog.append(this, "PIP ${label(curPkg)} sejak ${hm(otherSince)}")
+      MonitorLog.append(this, "PIP ${rules[curPkg]?.label ?: curPkg} sejak ${hm(otherSince)}")
     }
 
-    // Teguran: setiap kelipatan batas selama aplikasi target masih tampil.
-    val cur = current
-    var statusText = "Memantau YouTube & Facebook · cek ${hm(now)}"
-    if (cur != null && cur in TARGETS) {
+    // Pertanyaan niat dan teguran untuk sesi yang sedang berjalan.
+    val rule = current?.let { rules[it] }
+    if (rule != null && rule.mode != "catat") {
       val dur = now - since
-      val minutes = dur / 60_000
-      val where = if (otherSince > 0L) " (jendela kecil)" else ""
-      statusText = "${label(cur)}$where ${minutes} mnt · cek ${hm(now)}"
-      val next = prefs.thresholdSec * 1000L * (alerted + 1)
-      if (dur >= next) {
-        alerted += 1
-        val shown = maxOf(1L, dur / 60_000)
-        Notifs.alert(this, label(cur), shown)
-        MonitorLog.append(this, "ALERT ${label(cur)} ke-$alerted setelah ${dur / 1000}s")
+      val limitMs = rule.limitSec * 1000L
+      val minutes = maxOf(1L, dur / 60_000)
+      if (rule.mode == "niat" && intent == null && !asked && dur >= limitMs) {
+        asked = true
+        Notifs.askIntent(this, rule.label, rule.pkg, since, minutes)
+        MonitorLog.append(this, "ASK ${rule.label} setelah ${dur / 1000}s")
+      }
+      if (intent == "hiburan" && !observation) {
+        // mode niat: teguran pertama di 2× batas (1× batas sudah dipakai untuk bertanya)
+        val offset = if (rule.mode == "niat") 1 else 0
+        if (dur >= limitMs * (alerted + 1 + offset)) {
+          alerted += 1
+          Notifs.alert(this, rule.label, rule.pkg, since, minutes)
+          MonitorLog.append(this, "ALERT ${rule.label} ke-$alerted setelah ${dur / 1000}s")
+        }
       }
     }
 
     prefs.current = current
     prefs.since = since
     prefs.alerted = alerted
+    prefs.intent = intent
+    prefs.asked = asked
     prefs.visible = visible
     prefs.otherSince = otherSince
     prefs.pip = pip
@@ -188,6 +219,10 @@ class MonitorService : Service() {
 
     ticks += 1
     if (ticks % HEARTBEAT_EVERY == 0) MonitorLog.append(this, "HB")
-    Notifs.updateStatus(this, statusText)
+
+    val ongoing = if (rule != null && intent == "hiburan") now - since else 0L
+    val hiburan = (prefs.hiburanToday(now) + ongoing) / 60_000
+    val tag = if (observation) " · mode observasi" else ""
+    Notifs.updateStatus(this, "Hiburan hari ini $hiburan mnt$tag")
   }
 }

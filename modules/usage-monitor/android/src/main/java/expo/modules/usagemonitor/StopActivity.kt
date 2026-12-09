@@ -19,7 +19,7 @@ class StopActivity : Activity() {
     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE))
     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE))
     MonitorLog.append(this, "ACTION berhenti (media dijeda, ke home screen)")
-    Notifs.cancelAlert(this)
+    Notifs.cancel(this, Notifs.ALERT_ID)
     startActivity(
       Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )

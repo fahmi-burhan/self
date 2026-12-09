@@ -46,15 +46,18 @@ class UsageMonitorModule : Module() {
     }
 
     Function("openAppSettings") {
-      openSettings(
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-      )
+      openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
     }
 
-    Function("start") { thresholdSec: Int ->
+    /** Aturan per aplikasi (JSON array dari tabel app_rule) dan status mode observasi. */
+    Function("setConfig") { rulesJson: String, observation: Boolean ->
       val prefs = Prefs(context)
-      prefs.enabled = true
-      prefs.thresholdSec = thresholdSec
+      prefs.rulesJson = rulesJson
+      prefs.observation = observation
+    }
+
+    Function("start") {
+      Prefs(context).enabled = true
       MonitorService.start(context, "manual")
     }
 
@@ -66,15 +69,20 @@ class UsageMonitorModule : Module() {
     Function("getStatus") {
       val prefs = Prefs(context)
       val cur = prefs.current
+      val rule = cur?.let { prefs.rules[it] }
       mapOf(
         "running" to MonitorService.running,
         "enabled" to prefs.enabled,
-        "thresholdSec" to prefs.thresholdSec,
+        "observation" to prefs.observation,
         "lastTick" to prefs.lastTick.toDouble(),
-        "currentApp" to (if (cur != null && cur in TARGETS) label(cur) else null),
+        "currentApp" to rule?.label,
+        "currentIntent" to (if (rule != null) prefs.intent else null),
         "since" to prefs.since.toDouble(),
       )
     }
+
+    /** Ambil dan kosongkan antrean kejadian (JSON per baris). */
+    Function("drainEvents") { EventQueue.drain(context) }
 
     Function("getLog") { limit: Int -> MonitorLog.tail(context, limit) }
 

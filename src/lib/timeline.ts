@@ -4,12 +4,12 @@
  */
 import { dayBounds, formatDuration, hm } from './days';
 
-export type TimelineKind = 'shalat' | 'tidur' | 'app' | 'habit';
+export type TimelineKind = 'shalat' | 'tidur' | 'app' | 'habit' | 'gap';
 
 export type TimelineItem = {
   id: string;
   /** sumber baris, untuk hapus/ubah */
-  source: 'habit_log' | 'prayer_log' | 'sleep_log' | 'usage_session';
+  source: 'habit_log' | 'prayer_log' | 'sleep_log' | 'usage_session' | 'monitor_gap';
   kind: TimelineKind;
   /** jam mulai dalam hari ini (dipotong ke 00.00 bila mulai kemarin) */
   time: string;
@@ -26,6 +26,7 @@ export type TimelineInput = {
   prayers: { id: string; prayer: 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya'; at: number; place: 'masjid' | 'lain'; congregation: boolean; qabliyah: boolean }[];
   sleeps: { id: string; startAt: number; endAt: number; kind: 'malam' | 'pagi' | 'siang'; source: string }[];
   sessions: { id: string; label: string; startAt: number; endAt: number; intent: string | null; pip: boolean }[];
+  gaps: { id: string; startAt: number; endAt: number }[];
 };
 
 const PRAYER_NAME = { subuh: 'Subuh', dzuhur: 'Dzuhur', ashar: 'Ashar', maghrib: 'Maghrib', isya: 'Isya' } as const;
@@ -103,6 +104,21 @@ export function buildTimeline(day: string, input: TimelineInput): TimelineItem[]
       time: hm(seg.start),
       title: u.label,
       meta: `${hm(u.startAt)}–${hm(u.endAt)} · ${formatDuration(u.endAt - u.startAt)} · ${u.intent ?? 'belum diberi niat'}${u.pip ? ' · jendela kecil' : ''}`,
+      locked: false,
+      segment: seg,
+    });
+  }
+
+  for (const g of input.gaps) {
+    if (!overlaps(g.startAt, g.endAt)) continue;
+    const seg = clip(g.startAt, g.endAt);
+    items.push({
+      id: g.id,
+      source: 'monitor_gap',
+      kind: 'gap',
+      time: hm(seg.start),
+      title: 'Tidak tercatat',
+      meta: `Pemantau tidak berjalan · ${hm(g.startAt)}–${hm(g.endAt)}`,
       locked: false,
       segment: seg,
     });

@@ -1,0 +1,78 @@
+import { atTime } from './days';
+import { computeBaseline, dayTotals, observationState, parseMonitorEvents, OBSERVATION_DAYS } from './monitor';
+
+describe('parseMonitorEvents', () => {
+  it('memilah sesi, niat susulan, dan celah', () => {
+    const r = parseMonitorEvents([
+      JSON.stringify({ type: 'session', pkg: 'com.google.android.youtube', label: 'YouTube', start: 1000, end: 61000, pip: true, intent: 'hiburan' }),
+      JSON.stringify({ type: 'session', pkg: 'com.facebook.katana', label: 'Facebook', start: 2000, end: 9000, pip: false }),
+      JSON.stringify({ type: 'intent', pkg: 'com.facebook.katana', start: 2000, intent: 'belajar' }),
+      JSON.stringify({ type: 'gap', from: 100, to: 900 }),
+    ]);
+    expect(r.sessions).toEqual([
+      { packageName: 'com.google.android.youtube', label: 'YouTube', startAt: 1000, endAt: 61000, pip: true, intent: 'hiburan' },
+      { packageName: 'com.facebook.katana', label: 'Facebook', startAt: 2000, endAt: 9000, pip: false, intent: null },
+    ]);
+    expect(r.intents).toEqual([{ packageName: 'com.facebook.katana', startAt: 2000, intent: 'belajar' }]);
+    expect(r.gaps).toEqual([{ startAt: 100, endAt: 900 }]);
+    expect(r.invalid).toBe(0);
+  });
+
+  it('baris rusak dilewati dan dihitung, tidak menggagalkan yang lain', () => {
+    const r = parseMonitorEvents([
+      'bukan json',
+      JSON.stringify({ type: 'session', pkg: 'x', label: 'X', start: 5, end: 3 }), // selesai sebelum mulai
+      JSON.stringify({ type: 'intent', pkg: 'x', start: 1, intent: 'main-main' }), // niat tidak dikenal
+      JSON.stringify({ type: 'gap', from: 1, to: 2 }),
+    ]);
+    expect(r.invalid).toBe(3);
+    expect(r.gaps).toHaveLength(1);
+  });
+});
+
+describe('dayTotals', () => {
+  const DAY = '2026-12-10';
+  it('menjumlah per niat dan memotong sesi yang melewati tengah malam', () => {
+    const t = dayTotals(DAY, [
+      { label: 'YouTube', startAt: atTime('2026-12-09', '23.50'), endAt: atTime(DAY, '00.20'), intent: 'hiburan' }, // 20 mnt masuk hari ini
+      { label: 'YouTube', startAt: atTime(DAY, '09.00'), endAt: atTime(DAY, '09.30'), intent: 'belajar' },
+      { label: 'Facebook', startAt: atTime(DAY, '13.00'), endAt: atTime(DAY, '13.10'), intent: null },
+    ]);
+    expect(t.hiburanMin).toBe(20);
+    expect(t.belajarMin).toBe(30);
+    expect(t.tanpaNiatMin).toBe(10);
+    expect(t.tanpaNiatCount).toBe(1);
+  });
+});
+
+describe('observationState', () => {
+  it('belum dimulai bila tanggal mulai kosong', () => {
+    expect(observationState(null, '2026-12-10')).toEqual({ status: 'belum' });
+  });
+  it('hari ke-n selama 14 hari, lalu selesai', () => {
+    expect(observationState('2026-12-10', '2026-12-10')).toEqual({ status: 'berjalan', day: 1, endDay: '2026-12-23' });
+    expect(observationState('2026-12-10', '2026-12-23')).toMatchObject({ status: 'berjalan', day: OBSERVATION_DAYS });
+    expect(observationState('2026-12-10', '2026-12-24')).toEqual({ status: 'selesai', endDay: '2026-12-23' });
+  });
+});
+
+describe('computeBaseline', () => {
+  it('rata-rata per hari selama 14 hari observasi, per niat dan per aplikasi', () => {
+    const start = '2026-12-10';
+    const b = computeBaseline(start, [
+      { label: 'YouTube', startAt: atTime('2026-12-10', '20.00'), endAt: atTime('2026-12-10', '22.20'), intent: 'hiburan' }, // 140 mnt
+      { label: 'Facebook', startAt: atTime('2026-12-11', '20.00'), endAt: atTime('2026-12-11', '20.28'), intent: 'hiburan' }, // 28 mnt
+      { label: 'YouTube', startAt: atTime('2026-12-12', '08.00'), endAt: atTime('2026-12-12', '09.10'), intent: 'belajar' }, // 70 mnt
+      { label: 'YouTube', startAt: atTime('2026-12-30', '08.00'), endAt: atTime('2026-12-30', '09.00'), intent: 'hiburan' }, // di luar
+    ]);
+    expect(b).toEqual({
+      startDay: '2026-12-10',
+      endDay: '2026-12-23',
+      days: 14,
+      hiburanPerDayMin: 12, // 168 / 14
+      belajarPerDayMin: 5, // 70 / 14
+      tanpaNiatPerDayMin: 0,
+      perApp: { YouTube: 15, Facebook: 2 }, // (140+70)/14, 28/14
+    });
+  });
+});

@@ -1,0 +1,115 @@
+/**
+ * Logika murni untuk data pemantau: membaca antrean dari Kotlin, total per hari,
+ * mode observasi 14 hari (PRD §5.1), dan baseline.
+ */
+import { addDays, dayBounds } from './days';
+
+export type Intent = 'belajar' | 'hiburan' | 'lainnya';
+const INTENTS: readonly string[] = ['belajar', 'hiburan', 'lainnya'];
+
+export type ParsedSession = { packageName: string; label: string; startAt: number; endAt: number; pip: boolean; intent: Intent | null };
+export type ParsedIntent = { packageName: string; startAt: number; intent: Intent };
+export type ParsedGap = { startAt: number; endAt: number };
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Baca baris antrean (JSON per baris). Baris rusak dilewati dan dihitung di `invalid`. */
+export function parseMonitorEvents(lines: string[]) {
+  const sessions: ParsedSession[] = [];
+  const intents: ParsedIntent[] = [];
+  const gaps: ParsedGap[] = [];
+  let invalid = 0;
+
+  for (const line of lines) {
+    let e: Record<string, unknown>;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      invalid++;
+      continue;
+    }
+    if (e.type === 'session' && typeof e.pkg === 'string' && typeof e.label === 'string' && isNum(e.start) && isNum(e.end) && e.end > e.start) {
+      const intent = typeof e.intent === 'string' && INTENTS.includes(e.intent) ? (e.intent as Intent) : null;
+      sessions.push({ packageName: e.pkg, label: e.label, startAt: e.start, endAt: e.end, pip: e.pip === true, intent });
+    } else if (e.type === 'intent' && typeof e.pkg === 'string' && isNum(e.start) && typeof e.intent === 'string' && INTENTS.includes(e.intent)) {
+      intents.push({ packageName: e.pkg, startAt: e.start, intent: e.intent as Intent });
+    } else if (e.type === 'gap' && isNum(e.from) && isNum(e.to) && e.to > e.from) {
+      gaps.push({ startAt: e.from, endAt: e.to });
+    } else {
+      invalid++;
+    }
+  }
+  return { sessions, intents, gaps, invalid };
+}
+
+type SessionLike = { label: string; startAt: number; endAt: number; intent: string | null };
+
+const minutes = (ms: number) => Math.round(ms / 60_000);
+
+/** Total menit per niat dalam satu hari (sesi dipotong ke batas hari). */
+export function dayTotals(day: string, sessions: SessionLike[]) {
+  const [start, end] = dayBounds(day);
+  let hiburan = 0;
+  let belajar = 0;
+  let lainnya = 0;
+  let tanpaNiat = 0;
+  let tanpaNiatCount = 0;
+  for (const s of sessions) {
+    const ms = Math.min(s.endAt, end) - Math.max(s.startAt, start);
+    if (ms <= 0) continue;
+    if (s.intent === 'hiburan') hiburan += ms;
+    else if (s.intent === 'belajar') belajar += ms;
+    else if (s.intent === 'lainnya') lainnya += ms;
+    else {
+      tanpaNiat += ms;
+      tanpaNiatCount++;
+    }
+  }
+  return { hiburanMin: minutes(hiburan), belajarMin: minutes(belajar), lainnyaMin: minutes(lainnya), tanpaNiatMin: minutes(tanpaNiat), tanpaNiatCount };
+}
+
+export const OBSERVATION_DAYS = 14;
+
+export type ObservationState =
+  | { status: 'belum' }
+  | { status: 'berjalan'; day: number; endDay: string }
+  | { status: 'selesai'; endDay: string };
+
+/** Status mode observasi dari tanggal mulainya. */
+export function observationState(startDay: string | null, today: string): ObservationState {
+  if (!startDay) return { status: 'belum' };
+  const endDay = addDays(startDay, OBSERVATION_DAYS - 1);
+  if (today > endDay) return { status: 'selesai', endDay };
+  let day = 1;
+  while (addDays(startDay, day) <= today) day++;
+  return { status: 'berjalan', day, endDay };
+}
+
+/** Rata-rata menit per hari selama 14 hari observasi (dibulatkan), per niat dan per aplikasi. */
+export function computeBaseline(startDay: string, sessions: SessionLike[]) {
+  const endDay = addDays(startDay, OBSERVATION_DAYS - 1);
+  const [from] = dayBounds(startDay);
+  const [, to] = dayBounds(endDay);
+  const sum = { hiburan: 0, belajar: 0, tanpaNiat: 0 };
+  const perAppMs: Record<string, number> = {};
+  for (const s of sessions) {
+    const ms = Math.min(s.endAt, to) - Math.max(s.startAt, from);
+    if (ms <= 0) continue;
+    if (s.intent === 'hiburan') sum.hiburan += ms;
+    else if (s.intent === 'belajar') sum.belajar += ms;
+    else if (s.intent === null) sum.tanpaNiat += ms;
+    perAppMs[s.label] = (perAppMs[s.label] ?? 0) + ms;
+  }
+  const perDay = (ms: number) => Math.round(ms / 60_000 / OBSERVATION_DAYS);
+  return {
+    startDay,
+    endDay,
+    days: OBSERVATION_DAYS,
+    hiburanPerDayMin: perDay(sum.hiburan),
+    belajarPerDayMin: perDay(sum.belajar),
+    tanpaNiatPerDayMin: perDay(sum.tanpaNiat),
+    perApp: Object.fromEntries(Object.entries(perAppMs).map(([k, v]) => [k, perDay(v)])),
+  };
+}
+
+export type Baseline = ReturnType<typeof computeBaseline>;

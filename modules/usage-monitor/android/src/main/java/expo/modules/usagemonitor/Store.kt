@@ -1,20 +1,19 @@
 package expo.modules.usagemonitor
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Paket yang dipantau di spike M1 beserta nama tampilannya. */
-internal val TARGETS: Map<String, String> = mapOf(
-  "com.google.android.youtube" to "YouTube",
-  "com.facebook.katana" to "Facebook",
-)
-
-internal fun label(pkg: String): String = TARGETS[pkg] ?: pkg
+/** Aturan satu aplikasi, dikirim dari aplikasi (tabel app_rule) lewat setConfig. */
+internal data class Rule(val pkg: String, val label: String, val mode: String, val limitSec: Int)
 
 internal fun hm(t: Long): String = SimpleDateFormat("HH.mm.ss", Locale.US).format(Date(t))
+
+internal fun dayKey(t: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(t))
 
 /** Status pemantau yang harus bertahan saat service dimatikan lalu dihidupkan ulang. */
 internal class Prefs(context: Context) {
@@ -24,9 +23,25 @@ internal class Prefs(context: Context) {
     get() = sp.getBoolean("enabled", false)
     set(v) = sp.edit().putBoolean("enabled", v).apply()
 
-  var thresholdSec: Int
-    get() = sp.getInt("thresholdSec", 60)
-    set(v) = sp.edit().putInt("thresholdSec", v).apply()
+  /** JSON array aturan; default: YouTube & Facebook, tanya niat, 5 menit. */
+  var rulesJson: String
+    get() = sp.getString("rulesJson", null) ?: DEFAULT_RULES
+    set(v) = sp.edit().putString("rulesJson", v).apply()
+
+  /** Mode observasi: catat dan tanya niat, tanpa teguran. */
+  var observation: Boolean
+    get() = sp.getBoolean("observation", true)
+    set(v) = sp.edit().putBoolean("observation", v).apply()
+
+  val rules: Map<String, Rule>
+    get() = try {
+      val arr = JSONArray(rulesJson)
+      (0 until arr.length()).map { arr.getJSONObject(it) }.associate {
+        it.getString("package") to Rule(it.getString("package"), it.getString("label"), it.getString("mode"), it.getInt("limitSec"))
+      }
+    } catch (e: Exception) {
+      emptyMap()
+    }
 
   var lastQuery: Long
     get() = sp.getLong("lastQuery", 0L)
@@ -44,16 +59,25 @@ internal class Prefs(context: Context) {
     get() = sp.getLong("since", 0L)
     set(v) = sp.edit().putLong("since", v).apply()
 
+  /** Jumlah teguran yang sudah dikirim di sesi ini. */
   var alerted: Int
     get() = sp.getInt("alerted", 0)
     set(v) = sp.edit().putInt("alerted", v).apply()
 
-  /** Nama kelas activity aplikasi target yang masih tampil (resumed, atau paused tapi belum stopped). */
+  /** Niat sesi yang sedang berjalan: belajar / hiburan / lainnya / null. */
+  var intent: String?
+    get() = sp.getString("intent", null)
+    set(v) = sp.edit().putString("intent", v).apply()
+
+  /** Pertanyaan niat sudah dikirim untuk sesi ini. */
+  var asked: Boolean
+    get() = sp.getBoolean("asked", false)
+    set(v) = sp.edit().putBoolean("asked", v).apply()
+
   var visible: Set<String>
     get() = sp.getStringSet("visible", emptySet())?.toSet() ?: emptySet()
     set(v) = sp.edit().putStringSet("visible", v.toSet()).apply()
 
-  /** Waktu aplikasi lain mulai di depan selagi aplikasi target masih tampil (kandidat jendela kecil). */
   var otherSince: Long
     get() = sp.getLong("otherSince", 0L)
     set(v) = sp.edit().putLong("otherSince", v).apply()
@@ -61,12 +85,60 @@ internal class Prefs(context: Context) {
   var pip: Boolean
     get() = sp.getBoolean("pip", false)
     set(v) = sp.edit().putBoolean("pip", v).apply()
+
+  /** Total sesi hiburan yang sudah selesai hari ini (untuk notifikasi status). */
+  var hiburanDay: String
+    get() = sp.getString("hiburanDay", "") ?: ""
+    set(v) = sp.edit().putString("hiburanDay", v).apply()
+
+  var hiburanMs: Long
+    get() = sp.getLong("hiburanMs", 0L)
+    set(v) = sp.edit().putLong("hiburanMs", v).apply()
+
+  fun addHiburan(start: Long, durMs: Long) {
+    val day = dayKey(start)
+    if (day != hiburanDay) {
+      hiburanDay = day
+      hiburanMs = 0L
+    }
+    hiburanMs += durMs
+  }
+
+  fun hiburanToday(now: Long): Long = if (hiburanDay == dayKey(now)) hiburanMs else 0L
+
+  companion object {
+    private const val DEFAULT_RULES =
+      "[{\"package\":\"com.google.android.youtube\",\"label\":\"YouTube\",\"mode\":\"niat\",\"limitSec\":300}," +
+        "{\"package\":\"com.facebook.katana\",\"label\":\"Facebook\",\"mode\":\"niat\",\"limitSec\":300}]"
+  }
 }
 
 /**
- * Log teks sederhana di penyimpanan internal aplikasi (tidak bisa dibaca aplikasi lain).
- * Hanya berisi sesi aplikasi target, layar nyala/mati, dan kejadian service.
+ * Antrean kejadian untuk aplikasi (JSON per baris). Ditulis service dan receiver,
+ * disedot aplikasi lewat drainEvents() lalu dimasukkan ke database.
+ * Isinya hanya nama aplikasi target dan jam; tidak ada isi layar.
  */
+internal object EventQueue {
+  private const val FILE = "monitor-events.jsonl"
+
+  private fun file(context: Context) = File(context.filesDir, FILE)
+
+  @Synchronized
+  fun append(context: Context, event: JSONObject) {
+    file(context).appendText(event.toString() + "\n")
+  }
+
+  @Synchronized
+  fun drain(context: Context): List<String> {
+    val f = file(context)
+    if (!f.exists()) return emptyList()
+    val lines = f.readLines().filter { it.isNotBlank() }
+    f.delete()
+    return lines
+  }
+}
+
+/** Log teks untuk debug di HP (layar Debug pemantau). */
 internal object MonitorLog {
   private const val FILE = "usage-monitor.log"
   private const val MAX_BYTES = 512 * 1024

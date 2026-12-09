@@ -1,11 +1,24 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
-import { Activity, ChevronLeft, ChevronRight, Fingerprint } from 'lucide-react-native';
-import { Pressable, Switch, View } from 'react-native';
+import { Activity, ChevronLeft, ChevronRight, Fingerprint, Minus, Plus } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { AppState, PermissionsAndroid, Platform, Pressable, Switch, View } from 'react-native';
 
-import { IconButton, Screen, Text, Tile, useToast } from '@/components/ui';
-import { setSetting, useSetting } from '@/db/data';
+import { useMonitorStatus } from '@/components/MonitorSync';
+import { Chip, ChipRow, IconButton, Screen, Text, Tile, useToast } from '@/components/ui';
+import { setSetting, updateAppRule, useAppRules, useSetting } from '@/db/data';
+import { pushMonitorConfig, startMonitor, stopMonitor } from '@/db/monitor';
+import { dayKey, shortDay } from '@/lib/days';
+import { observationState } from '@/lib/monitor';
 import { useColors } from '@/theme';
+
+import UsageMonitor from '../../modules/usage-monitor';
+
+const MODES = [
+  { id: 'niat', label: 'Tanya niat' },
+  { id: 'hiburan', label: 'Hiburan' },
+  { id: 'catat', label: 'Catat saja' },
+] as const;
 
 function Row({ icon: Icon, label, value, onPress }: { icon: typeof Activity; label: string; value?: string; onPress?: () => void }) {
   const c = useColors();
@@ -24,14 +37,59 @@ function Row({ icon: Icon, label, value, onPress }: { icon: typeof Activity; lab
   );
 }
 
+function PermRow({ label, ok, action, onPress }: { label: string; ok: boolean; action: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <View className="min-h-[52px] flex-row items-center justify-between gap-3">
+      <Text className="flex-1">{label}</Text>
+      {ok ? (
+        <Text weight="bold" tone="accent">
+          Aktif
+        </Text>
+      ) : (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          android_ripple={{ color: c.line }}
+          className="min-h-[40px] justify-center overflow-hidden rounded-xl border-[1.5px] border-warn px-3.5">
+          <Text weight="bold" tone="warn">
+            {action}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Izin notifikasi dan optimasi baterai, dicek ulang saat aplikasi kembali ke depan. */
+function usePermissions() {
+  const [perm, setPerm] = useState({ notif: true, battery: true });
+  useEffect(() => {
+    const check = async () => {
+      const notif = Platform.OS === 'android' && Platform.Version >= 33 ? await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS) : true;
+      setPerm({ notif, battery: UsageMonitor.isIgnoringBatteryOptimizations() });
+    };
+    check();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => sub.remove();
+  }, []);
+  return perm;
+}
+
 export default function Aturan() {
   const c = useColors();
   const toast = useToast();
   const lockEnabled = useSetting('lockEnabled', true);
+  const monitorEnabled = useSetting('monitorEnabled', false);
+  const observationStart = useSetting<string | null>('observationStart', null);
+  const rules = useAppRules();
+  const status = useMonitorStatus();
+  const perm = usePermissions();
+  const today = dayKey();
+  const obs = observationState(observationStart, today);
 
   const toggleLock = async (next: boolean) => {
     if (!next) {
-      // Mematikan kunci harus membuktikan pemilik dulu.
       const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Matikan kunci self', cancelLabel: 'Batal' });
       if (!r.success) return;
     }
@@ -39,12 +97,92 @@ export default function Aturan() {
     toast(next ? 'Kunci sidik jari aktif.' : 'Kunci sidik jari dimatikan.');
   };
 
+  const toggleMonitor = (next: boolean) => {
+    if (next && !status.usageAccess) {
+      toast('Izinkan Usage access dulu.');
+      return;
+    }
+    if (next) startMonitor();
+    else stopMonitor();
+    toast(next ? 'Pemantau menyala.' : 'Pemantau dimatikan.');
+  };
+
+  const changeRule = (id: string, patch: Parameters<typeof updateAppRule>[1]) => {
+    updateAppRule(id, patch);
+    pushMonitorConfig();
+  };
+
   return (
     <Screen
       title="Aturan"
-      subtitle="Privasi, pemantau, izin"
+      subtitle="Pemantau, privasi, izin"
       withTabBar={false}
       left={<IconButton icon={ChevronLeft} label="Kembali" onPress={() => router.back()} />}>
+      <Tile wide>
+        <Text variant="kicker">Pemantau</Text>
+        <View className="min-h-[52px] flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text>Pantau aplikasi</Text>
+            <Text variant="small">
+              {!monitorEnabled
+                ? 'Mati'
+                : obs.status === 'berjalan'
+                  ? `Mode observasi hari ${obs.day} dari 14 · teguran aktif setelah ${shortDay(obs.endDay, today)}`
+                  : status.running
+                    ? 'Berjalan · teguran aktif'
+                    : 'Tidak berjalan'}
+            </Text>
+          </View>
+          <Switch
+            value={monitorEnabled}
+            onValueChange={toggleMonitor}
+            accessibilityLabel="Pantau aplikasi"
+            trackColor={{ false: c.line, true: c.accent }}
+            thumbColor={c.surface}
+          />
+        </View>
+        <PermRow label="Usage access" ok={status.usageAccess} action="Buka" onPress={() => UsageMonitor.openUsageAccessSettings()} />
+        <PermRow
+          label="Notifikasi"
+          ok={perm.notif}
+          action="Izinkan"
+          onPress={() => PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)}
+        />
+        <PermRow label="Tanpa optimasi baterai" ok={perm.battery} action="Atur" onPress={() => UsageMonitor.openAppSettings()} />
+        <Text variant="small">Samsung: Settings → Battery → Background usage limits → Never sleeping apps → tambahkan self.</Text>
+      </Tile>
+
+      {rules.map((r) => (
+        <Tile wide key={r.id}>
+          <Text variant="kicker">{r.label}</Text>
+          <ChipRow>
+            {MODES.map((m) => (
+              <Chip key={m.id} label={m.label} selected={r.mode === m.id} onPress={() => changeRule(r.id, { mode: m.id })} />
+            ))}
+          </ChipRow>
+          {r.mode !== 'catat' ? (
+            <View className="min-h-[52px] flex-row items-center gap-3">
+              <Text className="flex-1">{r.mode === 'niat' ? 'Tanya niat, lalu tegur tiap' : 'Tegur tiap'}</Text>
+              <IconButton
+                icon={Minus}
+                label={`Kurangi batas ${r.label}`}
+                onPress={() => changeRule(r.id, { sessionLimitSec: Math.max(60, r.sessionLimitSec - 60) })}
+              />
+              <Text weight="bold" className="w-14 text-center">
+                {Math.round(r.sessionLimitSec / 60)} mnt
+              </Text>
+              <IconButton
+                icon={Plus}
+                label={`Tambah batas ${r.label}`}
+                onPress={() => changeRule(r.id, { sessionLimitSec: Math.min(3600, r.sessionLimitSec + 60) })}
+              />
+            </View>
+          ) : (
+            <Text variant="small">Hanya dicatat, tanpa notifikasi.</Text>
+          )}
+        </Tile>
+      ))}
+
       <Tile wide>
         <Text variant="kicker">Privasi</Text>
         <View className="min-h-[52px] flex-row items-center gap-3">
@@ -62,9 +200,10 @@ export default function Aturan() {
           />
         </View>
       </Tile>
+
       <Tile wide>
         <Text variant="kicker">Pengembangan</Text>
-        <Row icon={Activity} label="Debug pemantau (spike M1)" onPress={() => router.push('/debug-pemantau')} />
+        <Row icon={Activity} label="Debug pemantau" onPress={() => router.push('/debug-pemantau')} />
       </Tile>
     </Screen>
   );

@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, Pressable, View } from 'react-native';
 
 import { Button, IconButton, Screen, Text, Tile } from '@/components/ui';
+import { startMonitor, stopMonitor } from '@/db/monitor';
 import { useColors } from '@/theme';
 
 import UsageMonitor, { type MonitorStatus } from '../../modules/usage-monitor';
 
-// Layar debug spike M1 (dipindah dari Beranda di M2). Diganti pemantau penuh di M4.
-const THRESHOLD_SEC = 60; // angka uji; aslinya 5 menit
+// Layar debug pemantau: izin, status, dan log teks dari Kotlin.
 
 function fmtTime(ms: number) {
   if (!ms) return '—';
@@ -69,7 +69,7 @@ export default function DebugPemantau() {
   return (
     <Screen
       title="Debug pemantau"
-      subtitle={`YouTube & Facebook · teguran tiap ${THRESHOLD_SEC / 60} menit (uji)`}
+      subtitle="Status, izin, dan log mentah dari Kotlin"
       withTabBar={false}
       left={<IconButton icon={ChevronLeft} label="Kembali" onPress={() => router.back()} />}>
       <Tile wide>
@@ -99,8 +99,8 @@ export default function DebugPemantau() {
           disabled={!usage}
           label={running ? 'Matikan pemantau' : usage ? 'Nyalakan pemantau' : 'Izinkan Usage access dulu'}
           onPress={() => {
-            if (running) UsageMonitor.stop();
-            else UsageMonitor.start(THRESHOLD_SEC);
+            if (running) stopMonitor();
+            else startMonitor();
             setTimeout(refresh, 500);
           }}
         />

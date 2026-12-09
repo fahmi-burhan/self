@@ -2,7 +2,7 @@ import { atTime, dayBounds } from './days';
 import { buildTimeline, type TimelineInput } from './timeline';
 
 const DAY = '2026-12-02';
-const empty: TimelineInput = { habits: [], habitLogs: [], prayers: [], sleeps: [], sessions: [] };
+const empty: TimelineInput = { habits: [], habitLogs: [], prayers: [], sleeps: [], sessions: [], gaps: [] };
 const habitDhuha = { id: 'h1', name: 'Dhuha', alias: null, hidden: false, kind: 'baik' as const, form: 'titik' as const };
 const habitA = { id: 'h2', name: 'Kebiasaan A', alias: 'Kebiasaan A', hidden: true, kind: 'buruk' as const, form: 'titik' as const };
 const habitTilawah = { id: 'h3', name: 'Tilawah', alias: null, hidden: false, kind: 'baik' as const, form: 'durasi' as const };
@@ -59,6 +59,11 @@ describe('buildTimeline', () => {
       ['shalat', 'Subuh', 'Masjid · jamaah · qabliyah'],
       ['app', 'YouTube', '13.05–13.41 · 36 mnt · belum diberi niat'],
     ]);
+  });
+
+  it('celah pemantau tampil sebagai "Tidak tercatat"', () => {
+    const items = buildTimeline(DAY, { ...empty, gaps: [{ id: 'g1', startAt: atTime(DAY, '02.05'), endAt: atTime(DAY, '04.57') }] });
+    expect(items[0]).toMatchObject({ kind: 'gap', title: 'Tidak tercatat', meta: 'Pemantau tidak berjalan · 02.05–04.57' });
   });
 
   it('data di luar hari itu diabaikan', () => {

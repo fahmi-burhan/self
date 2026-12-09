@@ -2,7 +2,7 @@
  * Akses data untuk layar: hook live (ikut berubah saat data berubah) dan fungsi tulis.
  * Semua baca menyaring baris yang sudah dihapus (deleted_at terisi).
  */
-import { and, asc, eq, gte, isNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lt } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { dayBounds } from '@/lib/days';
@@ -10,7 +10,7 @@ import type { TimelineInput, TimelineItem } from '@/lib/timeline';
 
 import { db } from './client';
 import { newRow, softDelete } from './rows';
-import { habit, habitLog, prayerLog, setting, sleepLog, usageSession } from './schema';
+import { appRule, habit, habitLog, monitorGap, prayerLog, setting, sleepLog, usageSession } from './schema';
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -34,6 +34,10 @@ export function useDayData(day: string): TimelineInput {
     db.select().from(usageSession).where(and(isNull(usageSession.deletedAt), gte(usageSession.endAt, start), lt(usageSession.startAt, end))),
     [day],
   );
+  const gaps = useLiveQuery(
+    db.select().from(monitorGap).where(and(isNull(monitorGap.deletedAt), gte(monitorGap.endAt, start), lt(monitorGap.startAt, end))),
+    [day],
+  );
 
   return {
     habits: habits.data ?? [],
@@ -41,6 +45,7 @@ export function useDayData(day: string): TimelineInput {
     prayers: prayers.data ?? [],
     sleeps: sleeps.data ?? [],
     sessions: sessions.data ?? [],
+    gaps: gaps.data ?? [],
   };
 }
 
@@ -54,12 +59,41 @@ export function addHabitLog(input: { habitId: string; startAt: number; endAt?: n
     .run();
 }
 
-const TABLES = { habit_log: habitLog, prayer_log: prayerLog, sleep_log: sleepLog, usage_session: usageSession } as const;
+const TABLES = { habit_log: habitLog, prayer_log: prayerLog, sleep_log: sleepLog, usage_session: usageSession, monitor_gap: monitorGap } as const;
 
 /** Hapus satu item linimasa (soft delete). */
 export function deleteTimelineItem(item: Pick<TimelineItem, 'source' | 'id'>) {
   const table = TABLES[item.source];
   db.update(table).set(softDelete()).where(eq(table.id, item.id)).run();
+}
+
+// ---------- Pemantau ----------
+
+/** Sesi aplikasi yang menyentuh satu hari, urut dari terbaru. */
+export function useDaySessions(day: string) {
+  const [start, end] = dayBounds(day);
+  return (
+    useLiveQuery(
+      db
+        .select()
+        .from(usageSession)
+        .where(and(isNull(usageSession.deletedAt), gte(usageSession.endAt, start), lt(usageSession.startAt, end)))
+        .orderBy(desc(usageSession.startAt)),
+      [day],
+    ).data ?? []
+  );
+}
+
+export function setSessionIntent(id: string, intent: 'belajar' | 'hiburan' | 'lainnya') {
+  db.update(usageSession).set({ intent, updatedAt: Date.now() }).where(eq(usageSession.id, id)).run();
+}
+
+export function useAppRules() {
+  return useLiveQuery(db.select().from(appRule).where(isNull(appRule.deletedAt)).orderBy(asc(appRule.label))).data ?? [];
+}
+
+export function updateAppRule(id: string, patch: Partial<Pick<typeof appRule.$inferSelect, 'mode' | 'sessionLimitSec'>>) {
+  db.update(appRule).set({ ...patch, updatedAt: Date.now() }).where(eq(appRule.id, id)).run();
 }
 
 // ---------- Pengaturan ----------

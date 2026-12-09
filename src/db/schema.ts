@@ -53,7 +53,22 @@ export const usageSession = sqliteTable(
     intent: text('intent', { enum: ['belajar', 'hiburan', 'lainnya'] }),
     pip: integer('pip', { mode: 'boolean' }).notNull().default(false),
   },
-  (t) => [index('usage_session_start_idx').on(t.startAt)],
+  (t) => [
+    index('usage_session_start_idx').on(t.startAt),
+    // satu sesi per aplikasi per jam mulai: impor antrean yang terulang tidak membuat duplikat
+    uniqueIndex('usage_session_pkg_start_idx').on(t.packageName, t.startAt),
+  ],
+);
+
+/** Rentang waktu saat pemantau tidak berjalan (ditampilkan jujur sebagai "tidak tercatat"). */
+export const monitorGap = sqliteTable(
+  'monitor_gap',
+  {
+    ...meta,
+    startAt: integer('start_at').notNull(),
+    endAt: integer('end_at').notNull(),
+  },
+  (t) => [uniqueIndex('monitor_gap_start_idx').on(t.startAt)],
 );
 
 /** Daftar kebiasaan. `hidden` = tersamar: hanya `alias` yang tampil di luar aplikasi yang terbuka. */
