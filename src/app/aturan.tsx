@@ -9,6 +9,7 @@ import { Chip, ChipRow, IconButton, Screen, Text, Tile, useToast } from '@/compo
 import { setSetting, updateAppRule, useAppRules, useSetting } from '@/db/data';
 import { pushMonitorConfig, startMonitor, stopMonitor } from '@/db/monitor';
 import { pushPrayerSchedule, refreshPlace, type SavedPlace } from '@/db/prayer';
+import { pushDailyReminders } from '@/db/journal';
 import { pushReminders } from '@/db/sleep';
 import { formatHijri, toHijri } from '@/lib/hijri';
 import { dayKey, hm, shortDay } from '@/lib/days';
@@ -96,6 +97,12 @@ export default function Aturan() {
   const [locating, setLocating] = useState(false);
   const hijriCorrection = useSetting('hijriCorrection', 0);
   const fastReminder = useSetting('fastReminder', true);
+  const journalReminder = useSetting('journalReminder', true);
+  const muhasabahReminder = useSetting('muhasabahReminder', true);
+  const changeDaily = (key: 'journalReminder' | 'muhasabahReminder', value: boolean) => {
+    setSetting(key, value);
+    pushDailyReminders();
+  };
   const changeCalendar = (key: 'hijriCorrection' | 'fastReminder', value: unknown) => {
     setSetting(key, value);
     pushReminders();
@@ -275,6 +282,30 @@ export default function Aturan() {
             thumbColor={c.surface}
           />
         </View>
+      </Tile>
+
+      <Tile wide>
+        <Text variant="kicker">Jurnal & muhasabah</Text>
+        {(
+          [
+            ['journalReminder', journalReminder, 'Pengingat jurnal', 'Setiap hari, sekitar 1 jam setelah Isya'],
+            ['muhasabahReminder', muhasabahReminder, 'Pengingat muhasabah', 'Ahad, sekitar 30 menit setelah Isya'],
+          ] as const
+        ).map(([key, value, label, sub]) => (
+          <View key={key} className="min-h-[52px] flex-row items-center gap-3">
+            <View className="flex-1">
+              <Text>{label}</Text>
+              <Text variant="small">{sub}</Text>
+            </View>
+            <Switch
+              value={value}
+              onValueChange={(v) => changeDaily(key, v)}
+              accessibilityLabel={label}
+              trackColor={{ false: c.line, true: c.accent }}
+              thumbColor={c.surface}
+            />
+          </View>
+        ))}
       </Tile>
 
       <Tile wide>

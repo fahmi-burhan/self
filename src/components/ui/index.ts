@@ -5,3 +5,4 @@ export { Button, Chip, ChipRow, IconButton } from './Controls';
 export { Sheet } from './Sheet';
 export { ToastProvider, useToast } from './Toast';
 export { TimeField } from './TimeField';
+export { TextArea } from './TextArea';

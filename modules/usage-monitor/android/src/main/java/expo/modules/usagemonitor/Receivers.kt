@@ -11,6 +11,7 @@ class BootReceiver : BroadcastReceiver() {
     // Alarm hilang saat HP mati; jadwalkan ulang shalat berikutnya.
     PrayerAlarm.scheduleNext(context)
     Reminder.scheduleNext(context)
+    DailyReminder.scheduleNext(context)
     if (!Prefs(context).enabled) return
     MonitorLog.append(context, "BOOT ${intent.action?.substringAfterLast('.')}")
     try {

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { DayStrip, KindDot } from '@/components/DayStrip';
 import { LogHabitSheet } from '@/components/LogHabitSheet';
-import { Planned } from '@/components/Planned';
+import { JournalCard } from '@/components/JournalCard';
 import { Button, Chip, IconButton, Screen, Sheet, Text, Tile, useToast } from '@/components/ui';
 import { deleteTimelineItem, useDayData } from '@/db/data';
 import { addDays, dayKey, formatDay } from '@/lib/days';
@@ -40,6 +40,8 @@ export default function Catatan() {
           <IconButton icon={ChevronRight} label="Hari berikutnya" onPress={() => setDay(addDays(day, 1))} />
         )}
       </View>
+
+      <JournalCard day={day} />
 
       <Tile wide>
         <Text variant="kicker">Garis hari</Text>
@@ -80,7 +82,6 @@ export default function Catatan() {
         )}
       </Tile>
 
-      <Planned milestone="M7" items={['Jurnal harian di atas linimasa']} />
 
       <LogHabitSheet visible={adding} onClose={() => setAdding(false)} habits={data.habits} day={day} />
 

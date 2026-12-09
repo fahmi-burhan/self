@@ -71,6 +71,9 @@ class UsageMonitorModule : Module() {
     /** Pengingat puasa sunnah (JSON array {day, at, reason}). */
     Function("setReminders") { json: String, enabled: Boolean -> Reminder.setList(context, json, enabled) }
 
+    /** Pengingat jurnal dan muhasabah (JSON array {at, kind, title, text, route}). Daftar kosong = mati. */
+    Function("setDailyReminders") { json: String -> DailyReminder.setList(context, json) }
+
     /**
      * Lokasi kasar (jaringan/fused, akurasi ~1 km) untuk jadwal shalat.
      * Hasil null bila izin belum ada atau lokasi tidak tersedia. Tidak memakai layanan pihak ketiga.

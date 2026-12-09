@@ -9,12 +9,12 @@ import { SleepTile } from '@/components/SleepTile';
 import { useMonitorStatus } from '@/components/MonitorSync';
 import { Button, Chip, ChipRow, IconButton, Screen, Text, Tile, TileRow, useToast } from '@/components/ui';
 import { setSessionIntent, useDaySessions, useHabits, useSetting } from '@/db/data';
+import { useCurrentIntention, useJournal } from '@/db/journal';
 import { dayKey, formatDay, formatDuration, hm, shortDay } from '@/lib/days';
 import { formatHijri, toHijri } from '@/lib/hijri';
 import { dayTotals, observationState, type Intent } from '@/lib/monitor';
 import { useColors } from '@/theme';
 
-// Ubin bertanda "contoh" (niat pekan, jurnal) tersambung di M7.
 
 const INTENT_LABEL: Record<Intent, string> = { belajar: 'Belajar', hiburan: 'Hiburan', lainnya: 'Lainnya' };
 
@@ -87,6 +87,8 @@ export default function Beranda() {
   const today = dayKey();
   const hijriCorrection = useSetting('hijriCorrection', 0);
   const sessions = useDaySessions(today);
+  const intention = useCurrentIntention(today);
+  const journal = useJournal(today);
   const totals = dayTotals(today, sessions);
   const unlabeled = sessions.filter((s) => s.intent === null);
 
@@ -97,11 +99,15 @@ export default function Beranda() {
       right={<IconButton icon={Settings} label="Aturan" onPress={() => router.push('/aturan')} />}>
       <MonitorBanner />
 
-      <Tile wide tone="soft">
-        <Text variant="kicker">Niat pekan ini · contoh</Text>
-        <Text weight="semibold" size={16}>
-          Tidak membuka Facebook setelah Isya.
-        </Text>
+      <Tile wide tone="soft" onPress={() => router.navigate('/muhasabah')} accessibilityLabel="Niat pekan ini, buka muhasabah">
+        <Text variant="kicker">Niat pekan ini</Text>
+        {intention ? (
+          <Text weight="semibold" size={16}>
+            {intention}
+          </Text>
+        ) : (
+          <Text tone="muted">Belum ada. Tuliskan di muhasabah Ahad malam.</Text>
+        )}
       </Tile>
 
       <TileRow>
@@ -159,9 +165,17 @@ export default function Beranda() {
       <TileRow>
         <SleepTile />
         <Tile onPress={() => router.navigate('/catatan')} accessibilityLabel="Buka jurnal">
-          <Kicker color={c.accent + '73'} label="Jurnal" sample />
-          <Text weight="semibold">Belum ditulis</Text>
-          <Text variant="small">pengingat ba'da Isya</Text>
+          <Kicker color={c.accent + '73'} label="Jurnal" />
+          {journal ? (
+            <Text size={14} numberOfLines={3}>
+              {journal.body}
+            </Text>
+          ) : (
+            <>
+              <Text weight="semibold">Belum ditulis</Text>
+              <Text variant="small">pengingat ba'da Isya</Text>
+            </>
+          )}
         </Tile>
       </TileRow>
 

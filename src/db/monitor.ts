@@ -15,6 +15,7 @@ import UsageMonitor, { type MonitorRule } from '../../modules/usage-monitor';
 import { db } from './client';
 import { getSetting, setSetting } from './data';
 import { importPrayerEvents, pushPrayerSchedule, refreshPlace } from './prayer';
+import { pushDailyReminders } from './journal';
 import { newRow } from './rows';
 import { ensureNightEstimates, importFasts, importScreens, importSleeps, pushReminders } from './sleep';
 import { appRule, baseline, monitorGap, usageSession } from './schema';
@@ -112,6 +113,7 @@ export function useMonitorSync() {
       pushMonitorConfig();
       pushPrayerSchedule();
       pushReminders();
+      pushDailyReminders();
     } catch (e) {
       if (__DEV__) console.warn('[monitor] kirim aturan/jadwal gagal', e);
     }
