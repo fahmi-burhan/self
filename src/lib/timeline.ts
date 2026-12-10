@@ -21,7 +21,7 @@ export type TimelineItem = {
 };
 
 export type TimelineInput = {
-  habits: { id: string; name: string; alias: string | null; hidden: boolean; kind: 'baik' | 'buruk' | 'netral'; form: 'titik' | 'durasi' }[];
+  habits: { id: string; name: string; alias: string | null; hidden: boolean; kind: 'baik' | 'buruk' | 'netral'; form: 'titik' | 'durasi'; deletedAt?: number | null }[];
   habitLogs: { id: string; habitId: string; startAt: number; endAt: number | null; note: string | null }[];
   prayers: { id: string; prayer: 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya'; at: number; place: 'masjid' | 'lain' | null; congregation: boolean | null; qabliyah: boolean }[];
   sleeps: { id: string; startAt: number; endAt: number; kind: 'malam' | 'pagi' | 'siang'; source: string }[];

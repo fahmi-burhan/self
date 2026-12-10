@@ -13,6 +13,7 @@ import { estimateNightSleep } from '@/lib/sleep';
 import UsageMonitor from '../../modules/usage-monitor';
 import { db } from './client';
 import { getSetting } from './data';
+import { FAST_HABIT_KEY } from './seed';
 import type { SavedPlace } from './prayer';
 import { newRow } from './rows';
 import { habit, habitLog, screenEvent, sleepLog } from './schema';
@@ -50,7 +51,8 @@ export function importSleeps(sleeps: ParsedSleep[]) {
 
 /** Jawaban pengingat puasa: "niat" dicatat sebagai kebiasaan Puasa sunnah di hari itu. */
 export function importFasts(fasts: ParsedFast[]) {
-  const puasa = db.select().from(habit).where(and(isNull(habit.deletedAt), eq(habit.name, 'Puasa sunnah'))).get();
+  const fastId = getSetting<string | null>(FAST_HABIT_KEY, null);
+  const puasa = fastId ? db.select().from(habit).where(and(isNull(habit.deletedAt), eq(habit.id, fastId))).get() : undefined;
   if (!puasa) return;
   for (const f of fasts) {
     if (f.choice !== 'niat') continue;

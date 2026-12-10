@@ -1,13 +1,13 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
-import { Activity, ChevronLeft, ChevronRight, Fingerprint, Minus, Plus } from 'lucide-react-native';
+import { Activity, ChevronLeft, ChevronRight, Fingerprint, ListChecks, Minus, Plus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, Pressable, Switch, View } from 'react-native';
 
 import { useMonitorStatus } from '@/components/MonitorSync';
 import { Button, Chip, ChipRow, IconButton, Screen, Sheet, Text, Tile, useToast } from '@/components/ui';
 import { exportBackup, importBackup } from '@/db/backup';
-import { setSetting, updateAppRule, useAppRules, useSetting } from '@/db/data';
+import { setSetting, updateAppRule, useAppRules, useHabits, useSetting } from '@/db/data';
 import { pushMonitorConfig, startMonitor, stopMonitor } from '@/db/monitor';
 import { pushPrayerSchedule, refreshPlace, type SavedPlace } from '@/db/prayer';
 import { formatDuration } from '@/lib/days';
@@ -101,6 +101,7 @@ export default function Aturan() {
   const fastReminder = useSetting('fastReminder', true);
   const journalReminder = useSetting('journalReminder', true);
   const muhasabahReminder = useSetting('muhasabahReminder', true);
+  const habitCount = useHabits().length;
   const lastBackupAt = useSetting<number | null>('lastBackupAt', null);
   const backupReminder = useSetting('backupReminder', true);
   const neverSleeping = useSetting('neverSleepingConfirmed', false);
@@ -269,6 +270,11 @@ export default function Aturan() {
           )}
         </Tile>
       ))}
+
+      <Tile wide>
+        <Text variant="kicker">Kebiasaan</Text>
+        <Row icon={ListChecks} label="Kelola kebiasaan" value={`${habitCount} aktif`} onPress={() => router.push('/kebiasaan')} />
+      </Tile>
 
       <Tile wide>
         <Text variant="kicker">Shalat</Text>

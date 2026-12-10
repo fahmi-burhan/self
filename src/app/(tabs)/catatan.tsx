@@ -83,7 +83,7 @@ export default function Catatan() {
       </Tile>
 
 
-      <LogHabitSheet visible={adding} onClose={() => setAdding(false)} habits={data.habits} day={day} />
+      <LogHabitSheet visible={adding} onClose={() => setAdding(false)} habits={data.habits.filter((h) => !h.deletedAt)} day={day} />
 
       <Sheet visible={picked !== null} onClose={() => setPicked(null)} title={picked ? `${picked.time} · ${picked.title}` : ''}>
         <Text variant="small">{picked?.meta}</Text>

@@ -20,7 +20,8 @@ export function useDayData(day: string): TimelineInput {
   // Mulai sejak 24 jam sebelumnya agar tidur/sesi yang melewati tengah malam ikut terbaca.
   const from = start - DAY_MS;
 
-  const habits = useLiveQuery(db.select().from(habit).where(isNull(habit.deletedAt)).orderBy(asc(habit.sortOrder)));
+  // Termasuk kebiasaan yang sudah dihapus: catatan lamanya tetap tampil dengan namanya.
+  const habits = useLiveQuery(db.select().from(habit).orderBy(asc(habit.sortOrder)));
   const habitLogs = useLiveQuery(
     db.select().from(habitLog).where(and(isNull(habitLog.deletedAt), gte(habitLog.startAt, from), lt(habitLog.startAt, end))),
     [day],

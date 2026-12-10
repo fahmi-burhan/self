@@ -1,4 +1,4 @@
-import { count } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 
 import { db } from './client';
 import { newRow } from './rows';
@@ -23,8 +23,9 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   lockEnabled: true,
 };
 
-/** Kebiasaan yang ditambahkan aplikasi setelah rilis awal; dibuat bila belum ada (dicari dari nama). */
-const ADDED_HABITS = [{ name: 'Puasa sunnah', kind: 'baik', form: 'titik', sortOrder: 3 }] as const;
+/** Kebiasaan Puasa sunnah (diisi dari pengingat puasa). Id-nya disimpan di setting agar boleh diganti nama. */
+const FAST_HABIT = { name: 'Puasa sunnah', kind: 'baik', form: 'titik', sortOrder: 3 } as const;
+export const FAST_HABIT_KEY = 'fastHabitId';
 
 /** Isi data awal sekali saja, saat tabelnya masih kosong. Aman dipanggil berulang. */
 export function seedIfEmpty() {
@@ -34,12 +35,13 @@ export function seedIfEmpty() {
       .values(DEFAULT_HABITS.map((h, i) => ({ ...newRow(), ...h, hidden: 'hidden' in h ? h.hidden : false, sortOrder: i })))
       .run();
   }
-  const names = new Set(db.select({ name: habit.name }).from(habit).all().map((h) => h.name));
-  const missingHabits = ADDED_HABITS.filter((h) => !names.has(h.name));
-  if (missingHabits.length) {
-    db.insert(habit)
-      .values(missingHabits.map((h) => ({ ...newRow(), ...h })))
-      .run();
+  const fastRow = db.select().from(setting).where(eq(setting.key, FAST_HABIT_KEY)).get();
+  if (!fastRow) {
+    // Instalasi lama: cari dari nama (termasuk yang sudah dihapus); bila tidak ada, buat.
+    const found = db.select({ id: habit.id }).from(habit).where(eq(habit.name, FAST_HABIT.name)).get();
+    const id = found?.id ?? newRow().id;
+    if (!found) db.insert(habit).values({ ...newRow(), ...FAST_HABIT, id }).run();
+    db.insert(setting).values({ ...newRow(), key: FAST_HABIT_KEY, value: JSON.stringify(id) }).run();
   }
   const [{ n: rules }] = db.select({ n: count() }).from(appRule).all();
   if (rules === 0) {

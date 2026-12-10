@@ -6,3 +6,4 @@ export { Sheet } from './Sheet';
 export { ToastProvider, useToast } from './Toast';
 export { TimeField } from './TimeField';
 export { TextArea } from './TextArea';
+export { TextField } from './TextField';
