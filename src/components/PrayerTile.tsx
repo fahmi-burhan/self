@@ -4,63 +4,57 @@ import { Pressable, View } from 'react-native';
 
 import { deletePrayer, upsertPrayer, usePrayerLogs, useTodayPrayerTimes } from '@/db/prayer';
 import type { PrayerLog } from '@/db/schema';
-import { atTime, dayKey, hm } from '@/lib/days';
-import { currentPrayer, PRAYER_LABEL, PRAYERS, type DayTimes, type Prayer } from '@/lib/prayer';
+import { addDays, atTime, dayKey, hm, shortDay } from '@/lib/days';
+import { currentPrayer, PRAYER_LABEL, prayerPlaceLabel, PRAYERS, resolvePrayerAt, type DayTimes, type Prayer } from '@/lib/prayer';
 import { useColors } from '@/theme';
 
 import { Button, Chip, ChipRow, Sheet, Text, TimeField, Tile, useToast } from './ui';
 
-const PLACES = [
-  { id: 'mj', label: 'Masjid · jamaah', place: 'masjid', congregation: true },
-  { id: 'j', label: 'Jamaah', place: 'lain', congregation: true },
-  { id: 's', label: 'Sendiri', place: 'lain', congregation: false },
-] as const;
-
-type PlaceId = (typeof PLACES)[number]['id'];
-
-const placeIdOf = (log?: Pick<PrayerLog, 'place' | 'congregation'>): PlaceId | null => {
-  if (!log || log.place === null || log.congregation === null) return null;
-  if (log.place === 'masjid') return 'mj';
-  return log.congregation ? 'j' : 's';
-};
+type Place = 'masjid' | 'lain';
 
 export function placeLabel(log: Pick<PrayerLog, 'place' | 'congregation'>) {
-  const id = placeIdOf(log);
-  return id ? PLACES.find((p) => p.id === id)!.label : 'tempat belum diisi';
+  return prayerPlaceLabel(log);
 }
 
-/** Sheet catat/ubah satu shalat (jam, tempat, qabliyah, ba'diyah). */
+/** Sheet catat/ubah satu shalat (jam, tempat, jamaah, qabliyah, ba'diyah) untuk hari mana pun. */
 function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | null; day: string; times: DayTimes; log?: PrayerLog; onClose: () => void }) {
   const toast = useToast();
   const [time, setTime] = useState(hm(Date.now()));
-  const [placeId, setPlaceId] = useState<PlaceId | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [congregation, setCongregation] = useState<boolean | null>(null);
   const [qabliyah, setQabliyah] = useState(false);
   const [badiyah, setBadiyah] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!prayer) return;
-    setTime(hm(log?.at ?? Date.now()));
-    setPlaceId(placeIdOf(log));
+    const now = Date.now();
+    // Catatan baru: jam sekarang bila jam itu memang jatuh di hari/shalat ini (termasuk Isya lewat
+    // tengah malam), selain itu 10 menit setelah waktu masuk (mengisi mundur).
+    const nowFits = Math.abs(resolvePrayerAt(prayer, atTime(day, hm(now)), times) - now) < 60_000 && now >= times[prayer];
+    const fallback = nowFits ? now : Math.min(times[prayer] + 10 * 60_000, now);
+    setTime(hm(log?.at ?? fallback));
+    setPlace(log?.place ?? null);
+    setCongregation(log?.congregation ?? null);
     setQabliyah(log?.qabliyah ?? false);
     setBadiyah(log?.badiyah ?? false);
     setError(null);
-  }, [prayer, log, times]);
+  }, [prayer, log, times, day]);
 
   if (!prayer) return null;
 
   const save = () => {
-    const at = atTime(day, time);
+    const at = resolvePrayerAt(prayer, atTime(day, time), times);
     if (at < times[prayer] - 60_000) return setError(`Jam sebelum waktu ${PRAYER_LABEL[prayer]} masuk (${hm(times[prayer])}).`);
     if (at > Date.now()) return setError('Jam itu belum terjadi.');
-    const p = PLACES.find((x) => x.id === placeId);
-    upsertPrayer({ day, prayer, at, place: p?.place ?? null, congregation: p?.congregation ?? null, qabliyah, badiyah });
+    upsertPrayer({ day, prayer, at, place, congregation, qabliyah, badiyah });
     toast(`${PRAYER_LABEL[prayer]} ${time} tersimpan.`);
     onClose();
   };
 
+  const isToday = day === dayKey();
   return (
-    <Sheet visible onClose={onClose} title={`${PRAYER_LABEL[prayer]} · masuk ${hm(times[prayer])}`}>
+    <Sheet visible onClose={onClose} title={`${PRAYER_LABEL[prayer]}${isToday ? '' : ` · ${shortDay(day, dayKey()).toLowerCase()}`} · masuk ${hm(times[prayer])}`}>
       <View className="flex-row">
         <TimeField
           label="Jam shalat"
@@ -71,14 +65,23 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
           }}
         />
       </View>
+      {prayer === 'isya' ? <Text variant="small">Jam setelah tengah malam (mis. 00.30) dicatat sebagai dini hari berikutnya.</Text> : null}
       <View className="gap-1">
         <Text variant="small" weight="semibold" tone="ink">
-          Tempat dan cara
+          Tempat
         </Text>
         <ChipRow>
-          {PLACES.map((p) => (
-            <Chip key={p.id} label={p.label} selected={placeId === p.id} onPress={() => setPlaceId(p.id)} />
-          ))}
+          <Chip label="Masjid" selected={place === 'masjid'} onPress={() => setPlace(place === 'masjid' ? null : 'masjid')} />
+          <Chip label="Bukan masjid" selected={place === 'lain'} onPress={() => setPlace(place === 'lain' ? null : 'lain')} />
+        </ChipRow>
+      </View>
+      <View className="gap-1">
+        <Text variant="small" weight="semibold" tone="ink">
+          Cara
+        </Text>
+        <ChipRow>
+          <Chip label="Berjamaah" selected={congregation === true} onPress={() => setCongregation(congregation === true ? null : true)} />
+          <Chip label="Sendiri" selected={congregation === false} onPress={() => setCongregation(congregation === false ? null : false)} />
         </ChipRow>
       </View>
       <ChipRow>
@@ -106,13 +109,21 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
   );
 }
 
-/** Ubin shalat di Beranda: lima waktu hari ini, status dari catatan. Ketuk untuk mencatat manual. */
-export function PrayerTile() {
+/**
+ * Ubin shalat lima waktu untuk satu hari (bawaan: hari ini). Ketuk waktu yang sudah masuk untuk
+ * mencatat atau mengubah. Di Beranda, Isya semalam yang belum dicatat ditawarkan sampai Subuh.
+ */
+export function PrayerTile({ day: dayProp }: { day?: string }) {
   const c = useColors();
   const today = dayKey();
-  const times = useTodayPrayerTimes(today);
-  const logs = usePrayerLogs(today);
-  const [open, setOpen] = useState<Prayer | null>(null);
+  const day = dayProp ?? today;
+  const isToday = day === today;
+  const yesterday = addDays(today, -1);
+  const times = useTodayPrayerTimes(day);
+  const logs = usePrayerLogs(day);
+  const yTimes = useTodayPrayerTimes(yesterday);
+  const yLogs = usePrayerLogs(yesterday);
+  const [open, setOpen] = useState<{ prayer: Prayer; day: string } | null>(null);
   const now = Date.now();
 
   const kicker = (
@@ -132,10 +143,14 @@ export function PrayerTile() {
     );
   }
 
-  const cur = currentPrayer(times, now);
+  const cur = isToday ? currentPrayer(times, now) : null;
   const curLogged = cur ? logs.some((l) => l.prayer === cur) : true;
-  const next = PRAYERS.find((p) => times[p] > now);
+  const next = isToday ? PRAYERS.find((p) => times[p] > now) : undefined;
   const headline = cur && !curLogged ? cur : next;
+  // Sebelum Subuh hari ini, Isya semalam masih bisa dicatat dari Beranda.
+  const lateIsya = isToday && !dayProp && yTimes && now < times.subuh && now >= yTimes.isya && !yLogs.some((l) => l.prayer === 'isya');
+
+  const sheetTimes = open?.day === yesterday ? yTimes : times;
 
   return (
     <Tile wide>
@@ -157,16 +172,30 @@ export function PrayerTile() {
           </View>
         ) : null}
       </View>
+      {lateIsya ? (
+        <Pressable
+          onPress={() => setOpen({ prayer: 'isya', day: yesterday })}
+          accessibilityRole="button"
+          android_ripple={{ color: c.line }}
+          className="min-h-[48px] flex-row items-center justify-between overflow-hidden rounded-xl border border-dawn-bar bg-dawn-soft px-3">
+          <Text weight="semibold" tone="dawn">
+            Isya semalam belum dicatat
+          </Text>
+          <Text weight="bold" size={13} tone="dawn">
+            Catat
+          </Text>
+        </Pressable>
+      ) : null}
       <View className="flex-row gap-1.5">
         {PRAYERS.map((p) => {
           const log = logs.find((l) => l.prayer === p);
           const passed = times[p] <= now;
           const due = p === cur && !log;
-          const state = log ? placeLabel(log) : passed ? 'belum dicatat' : 'nanti';
+          const state = log ? placeLabel(log) : passed ? (isToday ? 'belum dicatat' : 'tidak tercatat') : 'nanti';
           return (
             <Pressable
               key={p}
-              onPress={() => (passed ? setOpen(p) : undefined)}
+              onPress={() => (passed ? setOpen({ prayer: p, day }) : undefined)}
               disabled={!passed}
               accessibilityRole="button"
               accessibilityLabel={`${PRAYER_LABEL[p]} ${hm(times[p])}, ${state}`}
@@ -187,8 +216,18 @@ export function PrayerTile() {
           );
         })}
       </View>
-      <Text variant="small">Biasanya dicatat dari notifikasi. Ketuk waktu yang sudah masuk untuk mencatat manual.</Text>
-      <PrayerSheet prayer={open} day={today} times={times} log={logs.find((l) => l.prayer === open)} onClose={() => setOpen(null)} />
+      <Text variant="small">
+        {isToday ? 'Biasanya dicatat dari notifikasi. Ketuk waktu yang sudah masuk untuk mencatat manual.' : 'Ketuk untuk mencatat atau mengubah.'}
+      </Text>
+      {open && sheetTimes ? (
+        <PrayerSheet
+          prayer={open.prayer}
+          day={open.day}
+          times={sheetTimes}
+          log={(open.day === yesterday && open.day !== day ? yLogs : logs).find((l) => l.prayer === open.prayer)}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </Tile>
   );
 }

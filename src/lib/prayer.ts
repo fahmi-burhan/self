@@ -67,3 +67,22 @@ export function buildPrayerSchedule(place: Place, fromDay: string, days: number,
   }
   return out;
 }
+
+/** Label tempat dan cara shalat; tempat dan jamaah boleh terisi sebagian. */
+export function prayerPlaceLabel(p: { place: 'masjid' | 'lain' | null; congregation: boolean | null }): string {
+  const cara = p.congregation === null ? null : p.congregation ? 'jamaah' : 'sendiri';
+  if (p.place === 'masjid') return cara ? `Masjid · ${cara}` : 'Masjid';
+  if (cara) return cara === 'jamaah' ? 'Jamaah' : 'Sendiri';
+  return p.place === 'lain' ? 'Bukan masjid' : 'tempat belum diisi';
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * Jam di isian → waktu shalat. Isya boleh lewat tengah malam: jam yang lebih awal dari
+ * waktu Isya masuk dibaca sebagai dini hari esoknya (mis. 00.30).
+ */
+export function resolvePrayerAt(prayer: Prayer, clockAt: number, times: DayTimes): number {
+  if (prayer === 'isya' && clockAt < times.isya) return clockAt + DAY_MS;
+  return clockAt;
+}

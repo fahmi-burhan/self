@@ -319,3 +319,7 @@ Belum ada. Semua pertanyaan gelombang pertama dan kedua sudah dijawab (lihat §1
 | 2026-11-28 | Teguran hiburan tetap tiap 5 menit, jarak tidak diperpanjang |
 | 2026-11-28 | PRD v0.2 disetujui pemilik |
 | 2026-11-28 | Gaya final: Minimalism + unsur Ubin (menu bawah ikon saja, ubin bento di Beranda, garis hari, heatmap). Tanpa streak; prinsip §2.1 tetap |
+| 2026-12-10 | HP pemilik memakai build rilis bertanda tangan kunci pribadi (tanpa laptop); kebiasaan bisa ditambah, diubah, diurutkan, dan dihapus dari Aturan |
+| 2026-12-11 | Shalat: tempat (masjid/bukan) dan cara (jamaah/sendiri) dicatat terpisah. Notifikasi: Sudah shalat → Masjid · jamaah / Masjid · sendiri / Bukan masjid → (Berjamaah / Sendiri) |
+| 2026-12-11 | Shalat hari sebelumnya bisa dicatat dari Catatan; Isya boleh dicatat lewat tengah malam dan ditawarkan di Beranda sampai Subuh |
+| 2026-12-11 | Sesi aplikasi yang sama dengan jeda ≤ 3 menit (pindah aplikasi sebentar, layar mati sebentar) dianggap satu sesi; niat dan teguran berlanjut, jeda ikut terhitung |

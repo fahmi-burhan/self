@@ -82,6 +82,16 @@ describe('dayTotals', () => {
     expect(t.tanpaNiatMin).toBe(10);
     expect(t.tanpaNiatCount).toBe(1);
   });
+
+  it('potongan sesi yang sama dengan jeda ≤ 3 menit dihitung satu sesi', () => {
+    const t = dayTotals(DAY, [
+      { label: 'YouTube', startAt: atTime(DAY, '20.05'), endAt: atTime(DAY, '20.20'), intent: null },
+      { label: 'YouTube', startAt: atTime(DAY, '20.00'), endAt: atTime(DAY, '20.04'), intent: null },
+      { label: 'YouTube', startAt: atTime(DAY, '21.00'), endAt: atTime(DAY, '21.10'), intent: null },
+    ]);
+    expect(t.tanpaNiatMin).toBe(29);
+    expect(t.tanpaNiatCount).toBe(2);
+  });
 });
 
 describe('observationState', () => {

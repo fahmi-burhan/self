@@ -86,6 +86,11 @@ internal class Prefs(context: Context) {
     get() = sp.getBoolean("pip", false)
     set(v) = sp.edit().putBoolean("pip", v).apply()
 
+  /** Sesi sedang jeda (aplikasi tertutup sebentar) sejak waktu ini; 0 = tidak jeda. */
+  var pausedAt: Long
+    get() = sp.getLong("pausedAt", 0L)
+    set(v) = sp.edit().putLong("pausedAt", v).apply()
+
   /** Total sesi hiburan yang sudah selesai hari ini (untuk notifikasi status). */
   var hiburanDay: String
     get() = sp.getString("hiburanDay", "") ?: ""

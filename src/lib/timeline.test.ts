@@ -61,6 +61,35 @@ describe('buildTimeline', () => {
     ]);
   });
 
+  it('sesi aplikasi yang sama dengan jeda ≤ 3 menit digabung jadi satu', () => {
+    const s = (id: string, a: string, b: string, intent: string | null = null) => ({ id, label: 'YouTube', startAt: atTime(DAY, a), endAt: atTime(DAY, b), intent, pip: false });
+    const items = buildTimeline(DAY, {
+      ...empty,
+      sessions: [
+        s('u2', '20.12', '20.30', 'hiburan'),
+        s('u1', '20.00', '20.10'), // urutan masukan acak
+        s('u3', '20.32', '20.40'),
+        s('u4', '21.00', '21.05'), // jeda 20 menit: terpisah
+      ],
+    });
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ id: 'u1', ids: ['u1', 'u2', 'u3'], time: '20.00', segment: { start: atTime(DAY, '20.00'), end: atTime(DAY, '20.40') } });
+    expect(items[0].meta).toBe('20.00–20.40 · 40 mnt · hiburan');
+    expect(items[1]).toMatchObject({ id: 'u4', ids: ['u4'] });
+  });
+
+  it('sesi beda aplikasi atau beda niat tidak digabung', () => {
+    const items = buildTimeline(DAY, {
+      ...empty,
+      sessions: [
+        { id: 'a', label: 'YouTube', startAt: atTime(DAY, '10.00'), endAt: atTime(DAY, '10.10'), intent: 'belajar', pip: false },
+        { id: 'b', label: 'YouTube', startAt: atTime(DAY, '10.11'), endAt: atTime(DAY, '10.20'), intent: 'hiburan', pip: false },
+        { id: 'c', label: 'Facebook', startAt: atTime(DAY, '10.21'), endAt: atTime(DAY, '10.30'), intent: null, pip: false },
+      ],
+    });
+    expect(items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+  });
+
   it('celah pemantau tampil sebagai "Tidak tercatat"', () => {
     const items = buildTimeline(DAY, { ...empty, gaps: [{ id: 'g1', startAt: atTime(DAY, '02.05'), endAt: atTime(DAY, '04.57') }] });
     expect(items[0]).toMatchObject({ kind: 'gap', title: 'Tidak tercatat', meta: 'Pemantau tidak berjalan · 02.05–04.57' });

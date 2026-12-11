@@ -62,10 +62,11 @@ export function addHabitLog(input: { habitId: string; startAt: number; endAt?: n
 
 const TABLES = { habit_log: habitLog, prayer_log: prayerLog, sleep_log: sleepLog, usage_session: usageSession, monitor_gap: monitorGap } as const;
 
-/** Hapus satu item linimasa (soft delete). */
-export function deleteTimelineItem(item: Pick<TimelineItem, 'source' | 'id'>) {
+/** Hapus satu item linimasa (soft delete), termasuk semua potongan sesi yang digabung. */
+export function deleteTimelineItem(item: Pick<TimelineItem, 'source' | 'id' | 'ids'>) {
   const table = TABLES[item.source];
-  db.update(table).set(softDelete()).where(eq(table.id, item.id)).run();
+  const now = Date.now();
+  for (const id of item.ids ?? [item.id]) db.update(table).set(softDelete(now)).where(eq(table.id, id)).run();
 }
 
 // ---------- Pemantau ----------

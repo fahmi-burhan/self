@@ -30,6 +30,7 @@ internal object PrayerAlarm {
   const val ACTION_DONE = "expo.modules.usagemonitor.PRAYER_DONE"
   const val ACTION_PLACE = "expo.modules.usagemonitor.PRAYER_PLACE"
   const val ACTION_SNOOZE = "expo.modules.usagemonitor.PRAYER_SNOOZE"
+  const val ACTION_NOT_MOSQUE = "expo.modules.usagemonitor.PRAYER_NOT_MOSQUE"
   private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
   private val ORDER = listOf("subuh", "dzuhur", "ashar", "maghrib", "isya")
 
@@ -129,7 +130,10 @@ internal object PrayerAlarm {
     context.getSystemService(NotificationManager::class.java).notify(notifId(prayer), n)
   }
 
-  /** Langkah 2: sudah shalat, tanya tempat dan cara. */
+  /**
+   * Langkah 2: sudah shalat, tanya tempat. Masjid langsung dengan cara (jamaah/sendiri);
+   * "Bukan masjid" lanjut ke langkah 3 (maksimal 3 tombol per notifikasi).
+   */
   @Suppress("DEPRECATION")
   fun showPlace(context: Context, src: Intent, doneAt: Long) {
     ensureChannel(context)
@@ -145,8 +149,31 @@ internal object PrayerAlarm {
       .setContentText("Di mana dan bagaimana?")
       .setAutoCancel(true)
       .addAction(Notification.Action.Builder(null, "Masjid · jamaah", opt(base + 2, "masjid", true)).build())
-      .addAction(Notification.Action.Builder(null, "Jamaah", opt(base + 3, "lain", true)).build())
-      .addAction(Notification.Action.Builder(null, "Sendiri", opt(base + 4, "lain", false)).build())
+      .addAction(Notification.Action.Builder(null, "Masjid · sendiri", opt(base + 3, "masjid", false)).build())
+      .addAction(
+        Notification.Action.Builder(null, "Bukan masjid", action(context, ACTION_NOT_MOSQUE, base + 4, src) { it.putExtra("doneAt", doneAt) }).build(),
+      )
+      .build()
+    context.getSystemService(NotificationManager::class.java).notify(notifId(prayer), n)
+  }
+
+  /** Langkah 3: bukan di masjid, tanya jamaah atau sendiri. */
+  @Suppress("DEPRECATION")
+  fun showCongregation(context: Context, src: Intent, doneAt: Long) {
+    ensureChannel(context)
+    val prayer = src.getStringExtra("prayer") ?: return
+    val label = src.getStringExtra("label") ?: prayer
+    val base = 200 + idx(prayer) * 10
+    fun opt(code: Int, cong: Boolean) = action(context, ACTION_PLACE, code, src) {
+      it.putExtra("doneAt", doneAt).putExtra("place", "lain").putExtra("congregation", cong)
+    }
+    val n = builder(context)
+      .setSmallIcon(android.R.drawable.ic_popup_reminder)
+      .setContentTitle("$label dicatat ${clock(doneAt)} · bukan di masjid")
+      .setContentText("Berjamaah atau sendiri?")
+      .setAutoCancel(true)
+      .addAction(Notification.Action.Builder(null, "Berjamaah", opt(base + 5, true)).build())
+      .addAction(Notification.Action.Builder(null, "Sendiri", opt(base + 6, false)).build())
       .build()
     context.getSystemService(NotificationManager::class.java).notify(notifId(prayer), n)
   }
@@ -183,6 +210,9 @@ class PrayerReceiver : BroadcastReceiver() {
         )
         MonitorLog.append(context, "PRAYER tempat $prayer $place ${if (cong) "jamaah" else "sendiri"}")
         PrayerAlarm.cancel(context, prayer)
+      }
+      PrayerAlarm.ACTION_NOT_MOSQUE -> {
+        PrayerAlarm.showCongregation(context, intent, intent.getLongExtra("doneAt", System.currentTimeMillis()))
       }
       PrayerAlarm.ACTION_SNOOZE -> {
         PrayerAlarm.snooze(context, intent)

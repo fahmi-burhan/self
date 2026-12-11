@@ -1,5 +1,5 @@
 import { atTime, hm } from './days';
-import { buildPrayerSchedule, currentPrayer, prayerTimes } from './prayer';
+import { buildPrayerSchedule, currentPrayer, prayerPlaceLabel, prayerTimes, resolvePrayerAt } from './prayer';
 
 // Acuan: jadwal Kemenag Bimas Islam untuk KOTA JAKARTA (lewat api.myquran.com, id 1301).
 const JAKARTA = { lat: -6.1667, lng: 106.8167 };
@@ -48,5 +48,28 @@ describe('buildPrayerSchedule', () => {
     expect(s[0]).toMatchObject({ day: '2026-12-10', prayer: 'subuh' });
     expect(s[9]).toMatchObject({ day: '2026-12-11', prayer: 'isya' });
     for (let i = 1; i < s.length; i++) expect(s[i].at).toBeGreaterThan(s[i - 1].at);
+  });
+});
+
+describe('prayerPlaceLabel', () => {
+  it('tempat dan jamaah terpisah, boleh sebagian', () => {
+    expect(prayerPlaceLabel({ place: 'masjid', congregation: true })).toBe('Masjid · jamaah');
+    expect(prayerPlaceLabel({ place: 'masjid', congregation: false })).toBe('Masjid · sendiri');
+    expect(prayerPlaceLabel({ place: 'masjid', congregation: null })).toBe('Masjid');
+    expect(prayerPlaceLabel({ place: 'lain', congregation: true })).toBe('Jamaah');
+    expect(prayerPlaceLabel({ place: 'lain', congregation: false })).toBe('Sendiri');
+    expect(prayerPlaceLabel({ place: 'lain', congregation: null })).toBe('Bukan masjid');
+    expect(prayerPlaceLabel({ place: null, congregation: null })).toBe('tempat belum diisi');
+  });
+});
+
+describe('resolvePrayerAt', () => {
+  const times = prayerTimes(JAKARTA, '2026-12-10');
+  it('Isya setelah tengah malam dibaca sebagai dini hari esoknya', () => {
+    expect(resolvePrayerAt('isya', atTime('2026-12-10', '00.30'), times)).toBe(atTime('2026-12-11', '00.30'));
+    expect(resolvePrayerAt('isya', atTime('2026-12-10', '20.00'), times)).toBe(atTime('2026-12-10', '20.00'));
+  });
+  it('shalat lain tidak digeser', () => {
+    expect(resolvePrayerAt('subuh', atTime('2026-12-10', '04.30'), times)).toBe(atTime('2026-12-10', '04.30'));
   });
 });

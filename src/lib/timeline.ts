@@ -3,11 +3,14 @@
  * Logika murni tanpa database, supaya bisa dites.
  */
 import { dayBounds, formatDuration, hm } from './days';
+import { prayerPlaceLabel } from './prayer';
 
 export type TimelineKind = 'shalat' | 'tidur' | 'app' | 'habit' | 'gap';
 
 export type TimelineItem = {
   id: string;
+  /** semua baris yang digabung jadi item ini (sesi aplikasi yang terputus sebentar) */
+  ids?: string[];
   /** sumber baris, untuk hapus/ubah */
   source: 'habit_log' | 'prayer_log' | 'sleep_log' | 'usage_session' | 'monitor_gap';
   kind: TimelineKind;
@@ -33,6 +36,29 @@ const PRAYER_NAME = { subuh: 'Subuh', dzuhur: 'Dzuhur', ashar: 'Ashar', maghrib:
 const SLEEP_NAME = { malam: 'Tidur malam', pagi: 'Tidur pagi', siang: 'Tidur siang' } as const;
 /** Titik waktu digambar sebagai segmen 8 menit agar tetap terlihat di garis hari. */
 const POINT_MS = 8 * 60_000;
+/** Sesi aplikasi yang sama dengan jeda sependek ini digabung (sama dengan RESUME_GRACE_MS di Kotlin). */
+export const MERGE_GAP_MS = 3 * 60_000;
+
+type Session = TimelineInput['sessions'][number];
+
+/** Gabungkan sesi aplikasi yang sama bila jedanya ≤ MERGE_GAP_MS dan niatnya tidak bertentangan. */
+export function mergeSessions(sessions: Session[]): (Session & { ids: string[] })[] {
+  const sorted = [...sessions].sort((a, b) => a.startAt - b.startAt);
+  const out: (Session & { ids: string[] })[] = [];
+  for (const s of sorted) {
+    const last = out[out.length - 1];
+    const compatible = last && last.label === s.label && (last.intent === null || s.intent === null || last.intent === s.intent);
+    if (compatible && s.startAt - last.endAt <= MERGE_GAP_MS) {
+      last.endAt = Math.max(last.endAt, s.endAt);
+      last.intent = last.intent ?? s.intent;
+      last.pip = last.pip || s.pip;
+      last.ids.push(s.id);
+    } else {
+      out.push({ ...s, ids: [s.id] });
+    }
+  }
+  return out;
+}
 
 export function buildTimeline(day: string, input: TimelineInput): TimelineItem[] {
   const [dayStart, dayEnd] = dayBounds(day);
@@ -65,12 +91,7 @@ export function buildTimeline(day: string, input: TimelineInput): TimelineItem[]
 
   for (const p of input.prayers) {
     if (!overlaps(p.at, p.at + POINT_MS)) continue;
-    const parts =
-      p.place === null && p.congregation === null
-        ? ['tempat belum diisi']
-        : [p.place === 'masjid' ? 'Masjid' : null, p.congregation ? 'jamaah' : 'sendiri'];
-    if (p.qabliyah) parts.push('qabliyah');
-    const meta = parts.filter(Boolean).join(' · ');
+    const meta = [prayerPlaceLabel(p), p.qabliyah ? 'qabliyah' : null].filter(Boolean).join(' · ');
     items.push({
       id: p.id,
       source: 'prayer_log',
@@ -98,11 +119,12 @@ export function buildTimeline(day: string, input: TimelineInput): TimelineItem[]
     });
   }
 
-  for (const u of input.sessions) {
+  for (const u of mergeSessions(input.sessions)) {
     if (!overlaps(u.startAt, u.endAt)) continue;
     const seg = clip(u.startAt, u.endAt);
     items.push({
       id: u.id,
+      ids: u.ids,
       source: 'usage_session',
       kind: 'app',
       time: hm(seg.start),

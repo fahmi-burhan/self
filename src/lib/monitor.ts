@@ -3,6 +3,7 @@
  * mode observasi 14 hari (PRD §5.1), dan baseline.
  */
 import { addDays, dayBounds } from './days';
+import { MERGE_GAP_MS } from './timeline';
 
 export type Intent = 'belajar' | 'hiburan' | 'lainnya';
 const INTENTS: readonly string[] = ['belajar', 'hiburan', 'lainnya'];
@@ -102,7 +103,8 @@ export function dayTotals(day: string, sessions: SessionLike[]) {
   let lainnya = 0;
   let tanpaNiat = 0;
   let tanpaNiatCount = 0;
-  for (const s of sessions) {
+  let lastNoIntent: SessionLike | null = null;
+  for (const s of [...sessions].sort((a, b) => a.startAt - b.startAt)) {
     const ms = Math.min(s.endAt, end) - Math.max(s.startAt, start);
     if (ms <= 0) continue;
     if (s.intent === 'hiburan') hiburan += ms;
@@ -110,7 +112,10 @@ export function dayTotals(day: string, sessions: SessionLike[]) {
     else if (s.intent === 'lainnya') lainnya += ms;
     else {
       tanpaNiat += ms;
-      tanpaNiatCount++;
+      // potongan sesi yang sama (jeda ≤ 3 menit) dihitung satu, seperti di linimasa
+      const continues = lastNoIntent && lastNoIntent.label === s.label && s.startAt - lastNoIntent.endAt <= MERGE_GAP_MS;
+      if (!continues) tanpaNiatCount++;
+      lastNoIntent = s;
     }
   }
   return { hiburanMin: minutes(hiburan), belajarMin: minutes(belajar), lainnyaMin: minutes(lainnya), tanpaNiatMin: minutes(tanpaNiat), tanpaNiatCount };

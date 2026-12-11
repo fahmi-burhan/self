@@ -28,6 +28,11 @@ class MonitorService : Service() {
     private const val MAX_BACKFILL_MS = 24 * 60 * 60_000L
     private const val GAP_MS = 2 * 60_000L
     private const val MIN_SESSION_MS = 5_000L
+    /**
+     * Aplikasi yang dibuka lagi dalam jeda ini dianggap sesi yang sama (niat dan teguran berlanjut).
+     * Sama dengan MERGE_GAP_MS di src/lib/timeline.ts.
+     */
+    private const val RESUME_GRACE_MS = 3 * 60_000L
     private const val PIP_CONFIRM_MS = 3_000L
     private const val HEARTBEAT_EVERY = 20 // 20 × 15 detik = 5 menit
     const val EXTRA_REASON = "reason"
@@ -118,8 +123,15 @@ class MonitorService : Service() {
     val visible = prefs.visible.toMutableSet()
     var otherSince = prefs.otherSince
     var pip = prefs.pip
+    var pausedAt = prefs.pausedAt
 
+    /** Akhiri sesi; bila sedang jeda, sesi berakhir saat jeda dimulai. */
     fun endSession(t: Long) {
+      if (pausedAt > 0L) {
+        val p = pausedAt
+        pausedAt = 0L
+        return endSession(minOf(p, t))
+      }
       val c = current
       val rule = c?.let { rules[it] }
       if (c != null && rule != null && t - since >= MIN_SESSION_MS) {
@@ -149,6 +161,13 @@ class MonitorService : Service() {
       alerted = 0
     }
 
+    /** Aplikasi tertutup atau layar mati: tunggu RESUME_GRACE_MS sebelum sesi benar-benar diakhiri. */
+    fun pauseSession(t: Long) {
+      if (current != null && pausedAt == 0L) pausedAt = t
+      visible.clear()
+      otherSince = 0L
+    }
+
     val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
     val events = usm.queryEvents(from, now)
     val e = UsageEvents.Event()
@@ -159,7 +178,9 @@ class MonitorService : Service() {
       when (e.eventType) {
         UsageEvents.Event.ACTIVITY_RESUMED -> {
           if (pkg in rules) {
-            if (pkg != current) {
+            if (pkg == current && pausedAt > 0L && e.timeStamp - pausedAt <= RESUME_GRACE_MS) {
+              pausedAt = 0L // kembali dalam jeda: sesi yang sama berlanjut
+            } else if (pkg != current || pausedAt > 0L) {
               endSession(e.timeStamp)
               current = pkg
               since = e.timeStamp
@@ -173,10 +194,10 @@ class MonitorService : Service() {
         }
         UsageEvents.Event.ACTIVITY_STOPPED -> if (pkg == current) {
           visible.remove(cls)
-          if (visible.isEmpty()) endSession(e.timeStamp)
+          if (visible.isEmpty()) pauseSession(e.timeStamp)
         }
         UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
-          endSession(e.timeStamp)
+          pauseSession(e.timeStamp)
           screen(e.timeStamp, false)
           MonitorLog.append(this, "SCREEN mati ${hm(e.timeStamp)}")
         }
@@ -184,9 +205,12 @@ class MonitorService : Service() {
           screen(e.timeStamp, true)
           MonitorLog.append(this, "SCREEN nyala ${hm(e.timeStamp)}")
         }
-        UsageEvents.Event.KEYGUARD_SHOWN -> endSession(e.timeStamp)
+        UsageEvents.Event.KEYGUARD_SHOWN -> pauseSession(e.timeStamp)
       }
     }
+
+    // Jeda terlalu lama: sesi berakhir saat jeda dimulai.
+    if (pausedAt > 0L && now - pausedAt > RESUME_GRACE_MS) endSession(pausedAt)
 
     // Konfirmasi tidur ditawarkan saat layar menyala (pagi, setelah Subuh).
     if (getSystemService(android.os.PowerManager::class.java).isInteractive) {
@@ -201,7 +225,7 @@ class MonitorService : Service() {
 
     // Pertanyaan niat dan teguran untuk sesi yang sedang berjalan.
     val rule = current?.let { rules[it] }
-    if (rule != null && rule.mode != "catat") {
+    if (rule != null && rule.mode != "catat" && pausedAt == 0L) {
       val dur = now - since
       val limitMs = rule.limitSec * 1000L
       val minutes = maxOf(1L, dur / 60_000)
@@ -229,13 +253,14 @@ class MonitorService : Service() {
     prefs.visible = visible
     prefs.otherSince = otherSince
     prefs.pip = pip
+    prefs.pausedAt = pausedAt
     prefs.lastQuery = now
     prefs.lastTick = now
 
     ticks += 1
     if (ticks % HEARTBEAT_EVERY == 0) MonitorLog.append(this, "HB")
 
-    val ongoing = if (rule != null && intent == "hiburan") now - since else 0L
+    val ongoing = if (rule != null && intent == "hiburan") (if (pausedAt > 0L) pausedAt else now) - since else 0L
     val hiburan = (prefs.hiburanToday(now) + ongoing) / 60_000
     val tag = if (observation) " · mode observasi" else ""
     Notifs.updateStatus(this, "Hiburan hari ini $hiburan mnt$tag")

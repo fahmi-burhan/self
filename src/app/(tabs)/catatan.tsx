@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { DayStrip, KindDot } from '@/components/DayStrip';
 import { LogHabitSheet } from '@/components/LogHabitSheet';
+import { PrayerTile } from '@/components/PrayerTile';
 import { JournalCard } from '@/components/JournalCard';
 import { Button, Chip, IconButton, Screen, Sheet, Text, Tile, useToast } from '@/components/ui';
 import { deleteTimelineItem, useDayData } from '@/db/data';
@@ -41,6 +42,7 @@ export default function Catatan() {
         )}
       </View>
 
+      <PrayerTile day={day} />
       <JournalCard day={day} />
 
       <Tile wide>
