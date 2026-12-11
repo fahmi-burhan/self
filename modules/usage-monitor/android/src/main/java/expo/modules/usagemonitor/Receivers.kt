@@ -38,7 +38,12 @@ class ActionReceiver : BroadcastReceiver() {
         val prefs = Prefs(context)
         if (prefs.current == pkg && prefs.since == start) {
           prefs.intent = value
-          prefs.alerted = 0
+          // Dijawab terlambat (setelah pertanyaan diulang): teguran pertama di kelipatan batas berikutnya.
+          val rule = prefs.rules[pkg]
+          val limitMs = (rule?.limitSec ?: 0) * 1000L
+          val offset = if (rule?.mode == "niat") 1 else 0
+          val passed = if (limitMs > 0) ((System.currentTimeMillis() - start) / limitMs).toInt() else 0
+          prefs.alerted = maxOf(0, passed - offset)
           MonitorLog.append(context, "ACTION niat $value ($label, sesi berjalan)")
         } else {
           EventQueue.append(context, JSONObject().put("type", "intent").put("pkg", pkg).put("start", start).put("intent", value))

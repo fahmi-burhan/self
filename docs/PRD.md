@@ -61,7 +61,7 @@ Selama **14 hari pertama**, aplikasi **hanya mencatat** tanpa teguran apa pun. T
 
 | Mode | Perilaku |
 |---|---|
-| **Tanya niat** (default) | Setelah **5 menit** sesi berjalan, muncul notif *"YouTube untuk apa?"* → `Belajar` · `Hiburan` · `Lainnya`. Bila dijawab **Hiburan**, teguran muncul setiap 5 menit berikutnya. Bila **Belajar/Lainnya**, tidak ada teguran lanjutan di sesi itu. Sesi yang tidak dijawab bisa dilabeli belakangan |
+| **Tanya niat** (default) | Setelah **5 menit** sesi berjalan, muncul notif *"YouTube untuk apa?"* → `Belajar` · `Hiburan` · `Lainnya`. Selama belum dijawab, pertanyaan diulang tiap 5 menit. Bila dijawab **Hiburan**, teguran muncul setiap 5 menit berikutnya. Bila **Belajar/Lainnya**, tidak ada teguran lanjutan di sesi itu. Sesi yang tidak dijawab bisa dilabeli belakangan |
 | **Selalu hiburan** | Langsung dihitung hiburan; teguran setelah 5 menit dan tiap 5 menit berikutnya |
 | **Hanya dicatat** | Dicatat tanpa notif apa pun |
 
@@ -324,3 +324,4 @@ Belum ada. Semua pertanyaan gelombang pertama dan kedua sudah dijawab (lihat §1
 | 2026-12-11 | Shalat hari sebelumnya bisa dicatat dari Catatan; Isya boleh dicatat lewat tengah malam dan ditawarkan di Beranda sampai Subuh |
 | 2026-12-11 | Sesi aplikasi yang sama dengan jeda ≤ 3 menit (pindah aplikasi sebentar, layar mati sebentar) dianggap satu sesi; niat dan teguran berlanjut, jeda ikut terhitung |
 | 2026-12-11 | Sesi aplikasi yang masih berjalan atau sedang jeda langsung tampil di Beranda (total) dan linimasa Catatan sebagai "masih berjalan"; tersimpan ke database setelah aplikasinya ditutup > 3 menit |
+| 2026-12-11 | Pertanyaan niat (mode Tanya niat) diulang tiap kelipatan batas selama belum dijawab, memperbarui notifikasi yang sama. Bila Hiburan dijawab terlambat, teguran pertama datang di kelipatan batas berikutnya (tidak beruntun) |

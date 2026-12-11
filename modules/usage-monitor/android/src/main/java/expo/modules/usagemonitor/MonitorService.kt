@@ -119,7 +119,7 @@ class MonitorService : Service() {
     var since = prefs.since
     var alerted = prefs.alerted
     var intent = prefs.intent
-    var asked = prefs.asked
+    var askCount = prefs.askCount
     val visible = prefs.visible.toMutableSet()
     var otherSince = prefs.otherSince
     var pip = prefs.pip
@@ -157,7 +157,7 @@ class MonitorService : Service() {
       otherSince = 0L
       pip = false
       intent = null
-      asked = false
+      askCount = 0
       alerted = 0
     }
 
@@ -229,16 +229,19 @@ class MonitorService : Service() {
       val dur = now - since
       val limitMs = rule.limitSec * 1000L
       val minutes = maxOf(1L, dur / 60_000)
-      if (rule.mode == "niat" && intent == null && !asked && dur >= limitMs) {
-        asked = true
+      // Selama belum dijawab, pertanyaan diulang tiap kelipatan batas (notifikasi yang sama diperbarui).
+      // Setelah jeda atau HP tertunda, hitungan langsung menyusul agar tidak bertanya beruntun.
+      if (rule.mode == "niat" && intent == null && limitMs > 0 && dur >= limitMs * (askCount + 1)) {
+        askCount = maxOf(askCount + 1, (dur / limitMs).toInt())
         Notifs.askIntent(this, rule.label, rule.pkg, since, minutes)
-        MonitorLog.append(this, "ASK ${rule.label} setelah ${dur / 1000}s")
+        MonitorLog.append(this, "ASK ${rule.label} ke-$askCount setelah ${dur / 1000}s")
       }
-      if (intent == "hiburan" && !observation) {
+      if (intent == "hiburan" && !observation && limitMs > 0) {
         // mode niat: teguran pertama di 2× batas (1× batas sudah dipakai untuk bertanya)
         val offset = if (rule.mode == "niat") 1 else 0
         if (dur >= limitMs * (alerted + 1 + offset)) {
-          alerted += 1
+          // jawaban "Hiburan" yang terlambat: satu teguran saja, lalu lanjut di kelipatan berikutnya
+          alerted = maxOf(alerted + 1, (dur / limitMs).toInt() - offset)
           Notifs.alert(this, rule.label, rule.pkg, since, minutes)
           MonitorLog.append(this, "ALERT ${rule.label} ke-$alerted setelah ${dur / 1000}s")
         }
@@ -249,7 +252,7 @@ class MonitorService : Service() {
     prefs.since = since
     prefs.alerted = alerted
     prefs.intent = intent
-    prefs.asked = asked
+    prefs.askCount = askCount
     prefs.visible = visible
     prefs.otherSince = otherSince
     prefs.pip = pip

@@ -69,10 +69,10 @@ internal class Prefs(context: Context) {
     get() = sp.getString("intent", null)
     set(v) = sp.edit().putString("intent", v).apply()
 
-  /** Pertanyaan niat sudah dikirim untuk sesi ini. */
-  var asked: Boolean
-    get() = sp.getBoolean("asked", false)
-    set(v) = sp.edit().putBoolean("asked", v).apply()
+  /** Berapa kali pertanyaan niat sudah dikirim untuk sesi ini (diulang tiap kelipatan batas). */
+  var askCount: Int
+    get() = sp.getInt("askCount", 0)
+    set(v) = sp.edit().putInt("askCount", v).apply()
 
   var visible: Set<String>
     get() = sp.getStringSet("visible", emptySet())?.toSet() ?: emptySet()
