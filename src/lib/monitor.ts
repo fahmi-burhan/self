@@ -121,6 +121,58 @@ export function dayTotals(day: string, sessions: SessionLike[]) {
   return { hiburanMin: minutes(hiburan), belajarMin: minutes(belajar), lainnyaMin: minutes(lainnya), tanpaNiatMin: minutes(tanpaNiat), tanpaNiatCount };
 }
 
+/** Bagian status pemantau Kotlin yang dibutuhkan untuk sesi yang sedang berjalan. */
+export type LiveStatus = {
+  enabled: boolean;
+  lastTick: number;
+  currentApp: string | null;
+  currentPkg: string | null;
+  currentIntent: Intent | null;
+  currentPip: boolean;
+  since: number;
+  pausedAt: number;
+};
+
+export type LiveSession = {
+  id: 'live';
+  live: true;
+  packageName: string;
+  label: string;
+  startAt: number;
+  endAt: number;
+  intent: Intent | null;
+  pip: boolean;
+};
+
+/** Lewat dari ini sejak tick terakhir, "sekarang" tidak lagi dipakai sebagai akhir sesi. */
+const LIVE_FRESH_MS = 60_000;
+
+/**
+ * Sesi yang masih berjalan atau sedang jeda di pemantau. Sesi baru masuk antrean (dan database)
+ * setelah aplikasinya ditutup lebih dari 3 menit, jadi sebelum itu ditampilkan dari status Kotlin.
+ */
+export function liveSession(status: LiveStatus, now: number): LiveSession | null {
+  if (!status.enabled || !status.currentApp || !status.currentPkg || status.since <= 0) return null;
+  const endAt = status.pausedAt > 0 ? status.pausedAt : now - status.lastTick <= LIVE_FRESH_MS ? now : status.lastTick;
+  if (endAt - status.since < 5_000) return null;
+  return {
+    id: 'live',
+    live: true,
+    packageName: status.currentPkg,
+    label: status.currentApp,
+    startAt: status.since,
+    endAt,
+    intent: status.currentIntent,
+    pip: status.currentPip,
+  };
+}
+
+/** Tambahkan sesi berjalan ke daftar sesi, kecuali sudah tersimpan (aplikasi + awal sesi sama). */
+export function withLive<T extends { label: string; startAt: number }>(sessions: T[], live: LiveSession | null): (T | LiveSession)[] {
+  if (!live || sessions.some((s) => s.label === live.label && s.startAt === live.startAt)) return sessions;
+  return [...sessions, live];
+}
+
 export const OBSERVATION_DAYS = 14;
 
 export type ObservationState =

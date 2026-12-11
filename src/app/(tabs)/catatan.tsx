@@ -7,7 +7,9 @@ import { LogHabitSheet } from '@/components/LogHabitSheet';
 import { PrayerTile } from '@/components/PrayerTile';
 import { JournalCard } from '@/components/JournalCard';
 import { Button, Chip, IconButton, Screen, Sheet, Text, Tile, useToast } from '@/components/ui';
+import { useLiveSession } from '@/components/MonitorSync';
 import { deleteTimelineItem, useDayData } from '@/db/data';
+import { withLive } from '@/lib/monitor';
 import { addDays, dayKey, formatDay } from '@/lib/days';
 import { buildTimeline, type TimelineItem } from '@/lib/timeline';
 import { useColors } from '@/theme';
@@ -21,8 +23,9 @@ export default function Catatan() {
   const [picked, setPicked] = useState<TimelineItem | null>(null);
 
   const data = useDayData(day);
-  const items = buildTimeline(day, data);
+  const live = useLiveSession();
   const isToday = day === today;
+  const items = buildTimeline(day, { ...data, sessions: withLive(data.sessions, isToday ? live : null) });
 
   return (
     <Screen title="Catatan" subtitle={formatDay(day, today)}>
@@ -89,16 +92,20 @@ export default function Catatan() {
 
       <Sheet visible={picked !== null} onClose={() => setPicked(null)} title={picked ? `${picked.time} · ${picked.title}` : ''}>
         <Text variant="small">{picked?.meta}</Text>
-        <Button
-          label="Hapus catatan ini"
-          kind="ghost"
-          onPress={() => {
-            if (!picked) return;
-            deleteTimelineItem(picked);
-            toast(`${picked.title} ${picked.time} dihapus.`);
-            setPicked(null);
-          }}
-        />
+        {picked?.live ? (
+          <Text variant="small">Sesi ini masih berjalan. Tersimpan setelah aplikasinya ditutup lebih dari 3 menit.</Text>
+        ) : (
+          <Button
+            label="Hapus catatan ini"
+            kind="ghost"
+            onPress={() => {
+              if (!picked) return;
+              deleteTimelineItem(picked);
+              toast(`${picked.title} ${picked.time} dihapus.`);
+              setPicked(null);
+            }}
+          />
+        )}
         <Button label="Tutup" onPress={() => setPicked(null)} />
       </Sheet>
     </Screen>

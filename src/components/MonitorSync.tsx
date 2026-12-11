@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useMonitorSync } from '@/db/monitor';
+import { liveSession } from '@/lib/monitor';
 
 import UsageMonitor, { type MonitorStatus } from '../../modules/usage-monitor';
 
@@ -24,4 +25,10 @@ export function useMonitorStatus(): MonitorStatus & { usageAccess: boolean } {
     };
   }, []);
   return status;
+}
+
+/** Sesi aplikasi yang masih berjalan/jeda (belum tersimpan), diperbarui bersama status. */
+export function useLiveSession() {
+  const status = useMonitorStatus();
+  return liveSession(status, Date.now());
 }

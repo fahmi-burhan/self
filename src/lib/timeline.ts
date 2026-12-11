@@ -19,6 +19,8 @@ export type TimelineItem = {
   title: string;
   meta: string;
   locked: boolean;
+  /** sesi aplikasi yang masih berjalan (belum tersimpan, tidak bisa dihapus) */
+  live?: boolean;
   /** rentang untuk garis hari, sudah dipotong ke batas hari */
   segment: { start: number; end: number };
 };
@@ -28,7 +30,7 @@ export type TimelineInput = {
   habitLogs: { id: string; habitId: string; startAt: number; endAt: number | null; note: string | null }[];
   prayers: { id: string; prayer: 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya'; at: number; place: 'masjid' | 'lain' | null; congregation: boolean | null; qabliyah: boolean }[];
   sleeps: { id: string; startAt: number; endAt: number; kind: 'malam' | 'pagi' | 'siang'; source: string }[];
-  sessions: { id: string; label: string; startAt: number; endAt: number; intent: string | null; pip: boolean }[];
+  sessions: { id: string; label: string; startAt: number; endAt: number; intent: string | null; pip: boolean; live?: boolean }[];
   gaps: { id: string; startAt: number; endAt: number }[];
 };
 
@@ -52,6 +54,7 @@ export function mergeSessions(sessions: Session[]): (Session & { ids: string[] }
       last.endAt = Math.max(last.endAt, s.endAt);
       last.intent = last.intent ?? s.intent;
       last.pip = last.pip || s.pip;
+      last.live = last.live || s.live;
       last.ids.push(s.id);
     } else {
       out.push({ ...s, ids: [s.id] });
@@ -129,8 +132,9 @@ export function buildTimeline(day: string, input: TimelineInput): TimelineItem[]
       kind: 'app',
       time: hm(seg.start),
       title: u.label,
-      meta: `${hm(u.startAt)}–${hm(u.endAt)} · ${formatDuration(u.endAt - u.startAt)} · ${u.intent ?? 'belum diberi niat'}${u.pip ? ' · jendela kecil' : ''}`,
+      meta: `${hm(u.startAt)}–${hm(u.endAt)} · ${formatDuration(u.endAt - u.startAt)} · ${u.intent ?? 'belum diberi niat'}${u.pip ? ' · jendela kecil' : ''}${u.live ? ' · masih berjalan' : ''}`,
       locked: false,
+      live: u.live,
       segment: seg,
     });
   }

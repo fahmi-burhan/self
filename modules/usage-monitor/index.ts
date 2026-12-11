@@ -8,9 +8,14 @@ export type MonitorStatus = {
   lastTick: number;
   /** nama aplikasi yang sedang di depan (punya aturan), atau null */
   currentApp: string | null;
+  /** package aplikasi itu, atau null */
+  currentPkg: string | null;
   currentIntent: 'belajar' | 'hiburan' | 'lainnya' | null;
+  currentPip: boolean;
   /** epoch ms awal sesi yang sedang berjalan */
   since: number;
+  /** epoch ms awal jeda (aplikasi ditutup, belum 3 menit); 0 bila tidak jeda */
+  pausedAt: number;
 };
 
 export type MonitorRule = { package: string; label: string; mode: 'niat' | 'hiburan' | 'catat'; limitSec: number };

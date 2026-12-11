@@ -150,8 +150,12 @@ class UsageMonitorModule : Module() {
         "observation" to prefs.observation,
         "lastTick" to prefs.lastTick.toDouble(),
         "currentApp" to rule?.label,
+        "currentPkg" to (if (rule != null) cur else null),
         "currentIntent" to (if (rule != null) prefs.intent else null),
+        "currentPip" to (rule != null && prefs.pip),
         "since" to prefs.since.toDouble(),
+        // Sesi sedang jeda (aplikasi ditutup < 3 menit); belum dikirim ke antrean.
+        "pausedAt" to (if (rule != null) prefs.pausedAt else 0L).toDouble(),
       )
     }
 

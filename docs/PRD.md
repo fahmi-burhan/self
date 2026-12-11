@@ -323,3 +323,4 @@ Belum ada. Semua pertanyaan gelombang pertama dan kedua sudah dijawab (lihat §1
 | 2026-12-11 | Shalat: tempat (masjid/bukan) dan cara (jamaah/sendiri) dicatat terpisah. Notifikasi: Sudah shalat → Masjid · jamaah / Masjid · sendiri / Bukan masjid → (Berjamaah / Sendiri) |
 | 2026-12-11 | Shalat hari sebelumnya bisa dicatat dari Catatan; Isya boleh dicatat lewat tengah malam dan ditawarkan di Beranda sampai Subuh |
 | 2026-12-11 | Sesi aplikasi yang sama dengan jeda ≤ 3 menit (pindah aplikasi sebentar, layar mati sebentar) dianggap satu sesi; niat dan teguran berlanjut, jeda ikut terhitung |
+| 2026-12-11 | Sesi aplikasi yang masih berjalan atau sedang jeda langsung tampil di Beranda (total) dan linimasa Catatan sebagai "masih berjalan"; tersimpan ke database setelah aplikasinya ditutup > 3 menit |

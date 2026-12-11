@@ -7,13 +7,13 @@ import { LogHabitSheet } from '@/components/LogHabitSheet';
 import { PrayerTile } from '@/components/PrayerTile';
 import { SetupCheck } from '@/components/SetupCheck';
 import { SleepTile } from '@/components/SleepTile';
-import { useMonitorStatus } from '@/components/MonitorSync';
+import { useLiveSession, useMonitorStatus } from '@/components/MonitorSync';
 import { Button, Chip, ChipRow, IconButton, Screen, Text, Tile, TileRow, useToast } from '@/components/ui';
 import { setSessionIntent, useDaySessions, useHabits, useSetting } from '@/db/data';
 import { useCurrentIntention, useJournal } from '@/db/journal';
 import { dayKey, formatDay, formatDuration, hm, shortDay } from '@/lib/days';
 import { formatHijri, toHijri } from '@/lib/hijri';
-import { dayTotals, observationState, type Intent } from '@/lib/monitor';
+import { dayTotals, observationState, withLive, type Intent } from '@/lib/monitor';
 import { useColors } from '@/theme';
 
 
@@ -88,9 +88,10 @@ export default function Beranda() {
   const today = dayKey();
   const hijriCorrection = useSetting('hijriCorrection', 0);
   const sessions = useDaySessions(today);
+  const live = useLiveSession();
   const intention = useCurrentIntention(today);
   const journal = useJournal(today);
-  const totals = dayTotals(today, sessions);
+  const totals = dayTotals(today, withLive(sessions, live));
   const unlabeled = sessions.filter((s) => s.intent === null);
 
   return (

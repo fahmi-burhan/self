@@ -1,5 +1,5 @@
 import { atTime } from './days';
-import { computeBaseline, dayTotals, observationState, parseMonitorEvents, OBSERVATION_DAYS } from './monitor';
+import { computeBaseline, dayTotals, liveSession, observationState, parseMonitorEvents, withLive, OBSERVATION_DAYS } from './monitor';
 
 describe('parseMonitorEvents', () => {
   it('memilah sesi, niat susulan, dan celah', () => {
@@ -123,5 +123,49 @@ describe('computeBaseline', () => {
       tanpaNiatPerDayMin: 0,
       perApp: { YouTube: 15, Facebook: 2 }, // (140+70)/14, 28/14
     });
+  });
+});
+
+describe('liveSession', () => {
+  const base = {
+    enabled: true,
+    lastTick: 100_000,
+    currentApp: 'YouTube',
+    currentPkg: 'com.google.android.youtube',
+    currentIntent: null,
+    currentPip: false,
+    since: 10_000,
+    pausedAt: 0,
+  } as const;
+
+  it('sesi berjalan berakhir "sekarang" bila tick masih segar', () => {
+    expect(liveSession(base, 110_000)).toMatchObject({ live: true, label: 'YouTube', startAt: 10_000, endAt: 110_000 });
+  });
+
+  it('sesi jeda berakhir saat jeda dimulai (aplikasi ditutup kurang dari 3 menit)', () => {
+    expect(liveSession({ ...base, pausedAt: 80_000, currentIntent: 'hiburan' }, 200_000)).toMatchObject({ endAt: 80_000, intent: 'hiburan' });
+  });
+
+  it('tick basi: akhir sesi = tick terakhir, bukan sekarang', () => {
+    expect(liveSession(base, 100_000 + 5 * 60_000)?.endAt).toBe(100_000);
+  });
+
+  it('tidak ada sesi bila pemantau mati, tidak ada aplikasi, atau terlalu pendek', () => {
+    expect(liveSession({ ...base, enabled: false }, 110_000)).toBeNull();
+    expect(liveSession({ ...base, currentApp: null, currentPkg: null }, 110_000)).toBeNull();
+    expect(liveSession({ ...base, since: 108_000 }, 110_000)).toBeNull();
+  });
+
+  it('withLive tidak menggandakan sesi yang sudah tersimpan, dan ikut dihitung di total hari', () => {
+    const live = liveSession(base, 110_000)!;
+    const saved = [{ label: 'YouTube', startAt: 10_000, endAt: 90_000, intent: null }];
+    expect(withLive(saved, live)).toHaveLength(1);
+    expect(withLive([], live)).toEqual([live]);
+    expect(withLive([], null)).toEqual([]);
+
+    const day = '2026-12-11';
+    const start = atTime(day, '13.08');
+    const ongoing = liveSession({ ...base, currentIntent: 'hiburan', since: start, lastTick: start + 98 * 60_000 }, start + 98 * 60_000)!;
+    expect(dayTotals(day, withLive([], ongoing)).hiburanMin).toBe(98);
   });
 });
