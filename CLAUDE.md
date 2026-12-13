@@ -5,7 +5,7 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 - Kebutuhan lengkap: [docs/PRD.md](docs/PRD.md). Keputusan baru dicatat di §15 PRD, bukan hanya di chat.
 - Mockup tampilan: [docs/mockup/self-mockup.html](docs/mockup/self-mockup.html) (juga dipublikasikan sebagai artifact).
 - Rencana pembangunan: [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md). Kerjakan per milestone sesuai urutan; centang Status hanya setelah pemilik mencobanya di HP.
-- Status (2026-12-09): **M0–M3 selesai.** M1 lolos uji 7 hari (pemantau bertahan; HP Samsung restart otomatis dini hari, pemantau menyala lagi sendiri). Berikutnya **M4** (pemantau penuh + mode observasi).
+- Status (2026-12-09): **M0–M3 selesai.** M1 lolos uji 7 hari (pemantau bertahan; HP Samsung restart otomatis dini hari, pemantau menyala lagi sendiri). Berikutnya **M4** (pemantau penuh + mode observasi). Urutan sesudahnya (2026-12-13): M5 → M5a lokasi & tempat → M5b rekap berita → M6–M8.
 
 ## Komunikasi
 
@@ -19,7 +19,7 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 1. **Muhasabah, bukan gamifikasi**: tanpa skor, nilai, leaderboard, lencana, streak, atau warna vonis merah/hijau. Angka netral.
 2. **Input wajib harian ≤ 1 menit**: otomatis dulu, user mengonfirmasi. Sebisa mungkin catat dari tombol notifikasi.
 3. **Pemaaf**: bisa isi mundur; hari kosong = "tidak tercatat", bukan gagal.
-4. **Local-first & privat**: data di HP; tidak ada data keluar HP sampai Fase 4.
+4. **Local-first & privat**: data di HP; tidak ada data keluar HP sampai Fase 4. Satu pengecualian: penilaian rekap berita (PRD §5.13) dikirim ke VPS pribadi.
 5. Setiap data harus terhubung ke tujuan atau keputusan.
 
 ## Stack
@@ -33,7 +33,7 @@ Aplikasi Android untuk **muhasabah harian**: pemantau penggunaan aplikasi dengan
 | Native | Expo Module Kotlin: `usage-monitor` (UsageStatsManager + foreground service), `notif-reader` (NotificationListenerService + whitelist) |
 | Lain | adhan-js (Kemenag 20°/18°), expo-location (kasar), expo-local-authentication |
 | Tes | jest-expo untuk logika murni |
-| Server (Fase 4) | Node + Express 5 + better-sqlite3 + zod di VPS pribadi |
+| Server | Node + Express 5 + better-sqlite3 + zod di VPS pribadi, folder `server/`; mulai di M5b (rekap berita, Claude API kelas Haiku), sync di Fase 4 |
 
 ### Perintah
 
@@ -111,7 +111,9 @@ Nama pengguna Windows mengandung spasi ("Fahmi Burhan"), dan itu memicu tiga mas
 - Notification listener hanya memproses package di whitelist (BSI, wondr by BNI, DANA). Selain itu langsung diabaikan, tidak disimpan, tidak di-log.
 - **Kebiasaan tersamar dan jurnal** tidak boleh tampil di notifikasi, notifikasi status, layar terkunci, atau log.
 - Jangan pernah me-log isi notifikasi, jurnal, nominal transaksi, atau lokasi ke console/logcat di build rilis.
-- Host/domain VPS dan data pribadi tidak ditulis ke repo.
+- **Riwayat lokasi** (tempat, koordinat, persinggahan) diperlakukan seperti jurnal: tidak tampil di notifikasi atau layar terkunci (notifikasi shalat cukup "di masjid"), tidak di-log, dan tidak pernah dikirim ke server.
+- Rekap berita: yang dikirim ke server hanya ID berita + penilaian + alasan. Kunci Claude API hanya di VPS.
+- Host/domain VPS, token akses, dan data pribadi tidak ditulis ke repo.
 
 ## Android / Samsung
 

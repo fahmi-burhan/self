@@ -97,6 +97,7 @@ type PrayerInput = {
   congregation?: boolean | null;
   qabliyah?: boolean;
   badiyah?: boolean;
+  note?: string | null;
 };
 
 /**
@@ -115,7 +116,7 @@ export function upsertPrayer(input: PrayerInput) {
     db.update(prayerLog).set({ ...patch, updatedAt: now }).where(eq(prayerLog.id, existing.id)).run();
   } else {
     db.insert(prayerLog)
-      .values({ ...newRow(now), day: input.day, prayer: input.prayer, at: input.at, place: input.place ?? null, congregation: input.congregation ?? null, qabliyah: input.qabliyah ?? false, badiyah: input.badiyah ?? false })
+      .values({ ...newRow(now), day: input.day, prayer: input.prayer, at: input.at, place: input.place ?? null, congregation: input.congregation ?? null, qabliyah: input.qabliyah ?? false, badiyah: input.badiyah ?? false, note: input.note ?? null })
       .run();
   }
 }

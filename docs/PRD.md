@@ -1,6 +1,6 @@
 # PRD — self
 
-> Nama kerja: **self**. Versi dokumen: 0.2 (2026-11-28). Status: **disetujui pemilik**.
+> Nama kerja: **self**. Versi dokumen: 0.3 (2026-12-13). Status: **disetujui pemilik**. v0.3 menambah §5.12 Lokasi & tempat dan §5.13 Rekap berita harian.
 
 ## 1. Ringkasan
 
@@ -23,7 +23,7 @@ Setiap fitur harus lolos semua prinsip ini. Fitur yang tidak lolos ditunda atau 
 3. **Catat dari notifikasi.** Sebisa mungkin pencatatan dilakukan lewat tombol aksi di notifikasi, tanpa membuka aplikasi.
 4. **Pemaaf.** Data bisa diisi mundur. Hari yang kosong ditampilkan sebagai "tidak tercatat", bukan "gagal".
 5. **Setiap data terhubung ke tujuan.** Kalau tidak ada keputusan yang berubah karena sebuah angka, angka itu tidak dicatat.
-6. **Local-first & privat.** Data tinggal di HP. Sampai Fase 4 tidak ada data yang keluar dari HP. Hal yang sangat pribadi bisa disamarkan dan dikunci.
+6. **Local-first & privat.** Data tinggal di HP. Sampai Fase 4 tidak ada data yang keluar dari HP, dengan **satu pengecualian sempit**: rekap berita (§5.13) diambil dari VPS pribadi, dan yang dikirim balik hanya penilaian berita. Hal yang sangat pribadi bisa disamarkan dan dikunci.
 7. **Review pekanan adalah fitur inti**, bukan tambahan.
 
 ## 3. Platform & pengguna
@@ -37,7 +37,7 @@ Setiap fitur harus lolos semua prinsip ini. Fitur yang tidak lolos ditunda atau 
 
 | Fase | Isi | Server? |
 |---|---|---|
-| **1. Kendali diri** | Mode observasi, pemantau aplikasi + teguran, kebiasaan (termasuk tersamar), shalat, tidur, muhasabah pekanan, **jurnal harian**, kunci aplikasi, perekam sampel notif bank, ekspor backup | Tidak |
+| **1. Kendali diri** | Mode observasi, pemantau aplikasi + teguran, kebiasaan (termasuk tersamar), shalat, tidur, muhasabah pekanan, **jurnal harian**, kunci aplikasi, perekam sampel notif bank, ekspor backup, **lokasi & tempat**, **rekap berita harian** | Hanya untuk rekap berita (§5.13) |
 | **2. Keuangan** | Parser notifikasi BSI/BNI/DANA, input manual, kategori, ringkasan bulanan | Tidak |
 | **3. Rencana & ilmu** | Planner pekan/bulan/tahun/multi-tahun berbasis kalender Hijriah, catatan bacaan kitab | Tidak |
 | **4. Buka akses** | Server sync di VPS, login Google, dashboard web, multi-user | Ya |
@@ -100,7 +100,7 @@ Puasa sunnah: pengingat malam sebelumnya (Senin/Kamis, Ayyamul Bidh berdasarkan 
   2. Setelah `Sudah shalat`, notifikasi berganti: `Masjid · Jamaah` · `Jamaah (bukan masjid)` · `Sendiri`
 - Jam shalat diambil dari waktu tombol ditekan, dan bisa dikoreksi.
 - **Qabliyah/ba'diyah** dan catatan lain diisi di aplikasi (opsional, bisa belakangan).
-- "Di masjid" **manual** (geofence ditunda).
+- "Di masjid" dipilih **manual**. Setelah §5.12 berjalan, aplikasi bisa **menyarankan** masjid bila kamu terdeteksi berada di tempat berjenis masjid; kamu tetap yang mengonfirmasi.
 
 ### 5.5 Tidur & bangun
 
@@ -162,8 +162,53 @@ Panduan langkah demi langkah dengan pengecekan status:
 4. Izin **lokasi kasar** untuk jadwal shalat
 5. Battery → Background usage limits → masukkan *self* ke **Never sleeping apps**
 6. Pengenalan mode observasi 2 pekan
+7. *(Opsional, bisa dilewati)* Izin **lokasi akurat + lokasi latar belakang** untuk §5.12, dengan penjelasan apa yang dicatat dan bahwa datanya tidak keluar dari HP
 
 Aplikasi menampilkan peringatan di beranda bila salah satu izin dicabut atau service berhenti.
+
+### 5.12 Lokasi & tempat
+
+**Tujuan:** tahu ke mana saja waktu harimu pergi (rumah, masjid, kerja, perjalanan) dan membantu mencatat shalat di masjid. Bentuknya **catatan tempat yang disinggahi beserta durasinya**, bukan jejak rute GPS sepanjang hari.
+
+- **Tempat ditandai sendiri.** Saat berada di suatu tempat, user mengetuk "Tandai tempat ini", lalu memberi nama dan jenis: `masjid` · `rumah` · `kerja` · `lain`. Radius bawaan ±75 m, bisa diubah per tempat. Tempat bisa diubah, digabung, dan dihapus.
+- **Persinggahan otomatis.** Diam ≥ 10 menit dalam radius ±100 m tercatat sebagai satu persinggahan (mulai–selesai). Bila titiknya cocok dengan tempat yang ditandai, persinggahan diberi nama tempat itu. Bila tidak, tampil di Catatan sebagai "Tempat baru · beri nama?" (tanpa notifikasi; boleh diabaikan). Waktu di antara persinggahan dihitung sebagai **perjalanan**.
+- **Saran masjid untuk shalat.** Bila pada jendela waktu shalat user berada di tempat berjenis masjid, notifikasi shalat langsung menawarkan pilihan masjid sehingga cukup 1 ketukan. Saran tetap harus dikonfirmasi; tidak ada pencatatan shalat otomatis. Bentuk tombol tepatnya dirinci saat implementasi (batas 3 tombol per notifikasi).
+- **Tampilan:**
+  - Catatan: segmen tempat di garis hari dan persinggahan di linimasa.
+  - Muhasabah pekanan: durasi per jenis tempat, waktu perjalanan, dan berapa kali shalat di masjid yang terdeteksi vs yang dicatat.
+  - **Tanpa peta.** Memuat peta berarti meminta potongan peta (*tile*) dari server luar sehingga area lokasimu ikut terkirim. Peta bisa ditambah belakangan sebagai pilihan.
+- **Retensi:** titik lokasi mentah disimpan **14 hari**, lalu hanya ringkasan persinggahannya yang tersimpan permanen.
+- **Privasi** (setara jurnal):
+  - Nama tempat dan koordinat tidak tampil di notifikasi, notifikasi status, atau layar terkunci. Notifikasi shalat hanya menyebut "di masjid", tanpa nama masjid.
+  - Tidak pernah di-log.
+  - Ikut dikunci (§5.10).
+  - **Tidak disinkronkan ke server**, termasuk di Fase 4, kecuali dengan izin eksplisit dan enkripsi *end-to-end*.
+- **Izin:** butuh lokasi **akurat** dan **latar belakang**. Fitur ini opsional. Bila izinnya ditolak, fitur mati dan jadwal shalat tetap memakai lokasi kasar.
+- **Hemat baterai:** tidak memakai GPS terus-menerus. Geofence untuk tempat yang ditandai, ditambah pembaruan lokasi berdaya rendah dengan jarak minimum ±100 m. Bila memungkinkan, menumpang *foreground service* `usage-monitor` yang sudah terbukti bertahan di One UI (dicek di dokumentasi SDK 58/Android saat implementasi).
+- **Celah data:** GPS mati, izin dicabut, atau service mati ditampilkan sebagai "lokasi tidak tercatat", bukan perjalanan.
+
+### 5.13 Rekap berita harian
+
+**Tujuan:** mengganti kebiasaan "cek kabar" di portal berita dan media sosial (yang tanpa ujung) dengan **satu rekap tertutup berisi 5–10 berita penting per hari**. Ini melayani prioritas #1 (mengurangi scroll). Ukurannya: waktu di aplikasi berita/sosmed dibandingkan sebelum fitur ini, dari data §5.2.
+
+**Di server (VPS pribadi):**
+1. **Cron** harian (sebelum jam kirim) mengambil berita dari **RSS** sumber yang dipilih pemilik. Bahannya hanya judul dan cuplikan RSS; isi halaman artikel tidak diambil (*scraping*).
+2. Berita yang sama dari beberapa sumber digabung.
+3. **AI** (model Claude kelas Haiku; model dan biaya dicek saat membangun) menilai pentingnya tiap berita memakai **profil selera** dari penilaian sebelumnya, beserta contoh berita yang pernah dinilai "Penting" dan "Tidak perlu".
+4. AI menulis rekap **2–3 kalimat** per berita dengan bahasa sendiri, plus **tautan ke artikel asli** dan nama sumbernya.
+5. Hasilnya disimpan sebagai rekap hari itu: 5–10 berita, termasuk **1–2 slot "di luar kebiasaanmu"** (ditandai) agar profil selera tidak makin sempit (*filter bubble*).
+
+**Di aplikasi:**
+- **Notifikasi harian** pada jam pilihan berisi judul berita teratas dan tombol `Penting` · `Biasa` · `Tidak perlu`. Mengetuk notifikasi membuka layar Berita.
+- Cara mengambil rekap ditentukan lewat uji kecil saat milestone. Pilihan utama: *foreground service* yang sudah ada mengambil rekap pada jamnya, lalu memasang notifikasi. Cadangan: notifikasi lokal "Rekap berita hari ini siap" tanpa isi, dan rekap diambil saat aplikasi dibuka. Push FCM baru dipertimbangkan bila keduanya tidak andal.
+- **Ubin Berita** di Beranda membuka **layar daftar**. Tidak ada tab baru; menu bawah tetap 5 tab.
+- Daftar punya **ujung yang jelas** ("Itu saja untuk hari ini"), tanpa "muat lebih banyak" dan tanpa feed tak berujung. Rekap hari-hari sebelumnya bisa dibuka lagi (30 hari terakhir).
+- **Penilaian per berita: `Penting` · `Biasa` · `Tidak perlu`**, ditambah chip alasan opsional (`Topik tidak relevan` · `Sudah tahu` · `Judul memancing`). Penilaian bersifat opsional; berita yang tidak dinilai tidak dianggap apa-apa.
+- Rekap dan penilaian disimpan di SQLite HP. Penilaian dikirim ke server saat ada koneksi (antrean, bisa tertunda).
+
+**Data yang keluar dari HP:** hanya ID berita, pilihan penilaian, chip alasan, dan waktunya. Data lain (pemakaian aplikasi, shalat, lokasi, jurnal, keuangan) **tidak** dikirim. Koneksi lewat HTTPS dengan token akses pribadi. Token dan alamat server tidak ditulis ke repo.
+
+**Bukan bagian fitur ini:** komentar, berbagi, membaca artikel penuh di dalam aplikasi (tautan dibuka di browser), atau rekap lebih dari sekali sehari.
 
 ---
 
@@ -221,13 +266,14 @@ Aplikasi menampilkan peringatan di beranda bila salah satu izin dicabut atau ser
 | UI | **NativeWind** (Tailwind untuk React Native), gaya **Minimalism + Ubin** | Pemilik sudah terbiasa Tailwind; arah UI dari skill ui-ux-pro-max |
 | DB di HP | **expo-sqlite** + **Drizzle ORM** (migration + tipe) | SQLite bawaan Android; skema bisa dipakai ulang di server |
 | Notifikasi | **expo-notifications** (notifikasi lokal + kategori tombol aksi) | Tanpa server |
-| Lokasi | **expo-location** (akurasi kasar) | Jadwal shalat |
+| Lokasi | **expo-location** (akurasi kasar) untuk jadwal shalat; lokasi akurat + latar belakang + geofence untuk §5.12 (library final dipilih saat milestone: expo-location atau Kotlin di `usage-monitor`) | Jadwal shalat, tempat & persinggahan |
 | Kunci | **expo-local-authentication** | Sidik jari / PIN perangkat |
 | Native Android | **Expo Module (Kotlin)** buatan sendiri: `usage-monitor` (UsageStatsManager + foreground service), `notif-reader` (NotificationListenerService + whitelist) | Tidak ada library siap pakai yang cukup andal |
 | Jadwal shalat | **adhan-js** (parameter Kemenag) | Dihitung offline di HP |
 | Kalender Hijriah | Library konversi (ditentukan saat implementasi) + koreksi manual ±1 hari | |
 | Tes | **jest-expo** untuk logika murni (sesi, estimasi tidur, periode Hijriah, parser) | |
-| Server (Fase 4) | Node + Express 5 + better-sqlite3 + zod, VPS pribadi | Sama dengan proyek pemilik yang lain |
+| Server | Node + Express 5 + better-sqlite3 + zod, VPS pribadi, folder `server/` di repo ini. Dimulai lebih awal untuk rekap berita (§5.13); sync Fase 4 dibangun di atasnya | Sama dengan proyek pemilik yang lain |
+| AI (server) | Claude API, model kelas Haiku, hanya di server untuk rekap berita | Kunci API hanya di VPS, tidak pernah di HP atau repo |
 
 **Konvensi data untuk persiapan sync:** semua tabel memakai ID UUID, kolom `created_at`/`updated_at`, dan *soft delete* (`deleted_at`), sejak Fase 1.
 
@@ -244,14 +290,22 @@ Aplikasi menampilkan peringatan di beranda bila salah satu izin dicabut atau ser
 - `reflection` — pekan, syukur, perbaikan, niat
 - `baseline` — ringkasan 14 hari observasi
 - `notif_sample` — package, waktu, judul, teks (lokal saja, kedaluwarsa 90 hari)
+- `place` — nama, jenis (masjid/rumah/kerja/lain), lintang, bujur, radius
+- `location_point` — waktu, lintang, bujur, akurasi (lokal saja, kedaluwarsa 14 hari)
+- `place_visit` — tempat (boleh kosong = belum dinamai), mulai, selesai, titik pusat
+- `news_digest` — tanggal, waktu diterima
+- `news_item` — digest, urutan, judul, rekap, sumber, tautan, slot "di luar kebiasaan" (ya/tidak)
+- `news_feedback` — berita, pilihan (penting/biasa/tidak perlu), alasan, status kirim
+- Server: `source`, `article` (RSS mentah), `digest`, `digest_item`, `feedback`, `preference_profile`
 - Fase 2: `account`, `transaction`, `category`
 - Fase 3: `period`, `goal`, `book`, `reading_log`
 
 ## 10. Privasi & keamanan
 
 - Notification listener hanya memproses package di whitelist; selain itu langsung diabaikan.
-- Sampai Fase 4 tidak ada pengiriman data keluar HP (selain ekspor backup yang dilakukan user sendiri).
-- Kebiasaan tersamar dan jurnal tidak pernah tampil di notifikasi atau layar terkunci.
+- Sampai Fase 4 tidak ada pengiriman data keluar HP, selain ekspor backup yang dilakukan user sendiri dan **penilaian rekap berita** (§5.13) ke VPS pribadi.
+- Kebiasaan tersamar, jurnal, dan **nama tempat/koordinat** tidak pernah tampil di notifikasi atau layar terkunci.
+- Riwayat lokasi tidak pernah dikirim ke server mana pun dan tidak pernah di-log.
 - Kunci aplikasi opsional dengan biometrik.
 - Data ibadah, jurnal, dan keuangan tidak pernah ditampilkan ke orang lain dan tidak ada fitur berbagi.
 - Fase 4: HTTPS, data per user terisolasi, user bisa menghapus akun beserta datanya.
@@ -276,6 +330,11 @@ Aplikasi menampilkan peringatan di beranda bila salah satu izin dicabut atau ser
 | Format notif bank berubah | Parser diuji dengan fixture; transaksi yang gagal diparse masuk antrean "perlu dicek" |
 | Data hilang karena hanya di HP | Ekspor backup + pengingat pekanan (Fase 1), sync server (Fase 4) |
 | Pemula di mobile/native | Modul native kecil dan terisolasi, diuji di HP asli per langkah |
+| Pelacakan lokasi boros baterai atau dimatikan One UI | Geofence + pembaruan berdaya rendah, menumpang foreground service yang sudah ada; cek pemakaian baterai di HP |
+| Lokasi latar belakang sulit lolos Play Store | Fitur opsional; *prominent disclosure* di Fase 4; bisa dimatikan tanpa mengganggu fitur lain |
+| Rekap berita jadi sumber scroll baru | Maksimal 10 berita, daftar berujung, tanpa feed; dipantau lewat waktu di aplikasi berita/sosmed |
+| Profil selera membuat berita makin sempit | 1–2 slot "di luar kebiasaanmu" setiap hari |
+| Server/AI gagal di pagi hari | Notifikasi tidak dikirim; layar Berita menampilkan "rekap hari ini belum tersedia", tanpa mengulang terus-menerus |
 
 ## 13. Ukuran keberhasilan produk
 
@@ -289,7 +348,11 @@ Ini mengukur **aplikasinya**, bukan menilai penggunanya.
 
 ## 14. Pertanyaan terbuka
 
-Belum ada. Semua pertanyaan gelombang pertama dan kedua sudah dijawab (lihat §15).
+Untuk rekap berita (§5.13), dijawab sebelum milestone-nya dimulai:
+
+1. Topik yang diutamakan (misalnya nasional, ekonomi, teknologi, dunia Islam, internasional) dan daftar sumber RSS.
+2. Jam notifikasi rekap.
+3. Subdomain di VPS untuk API berita (dicatat di luar repo).
 
 ## 15. Log keputusan
 
@@ -325,3 +388,8 @@ Belum ada. Semua pertanyaan gelombang pertama dan kedua sudah dijawab (lihat §1
 | 2026-12-11 | Sesi aplikasi yang sama dengan jeda ≤ 3 menit (pindah aplikasi sebentar, layar mati sebentar) dianggap satu sesi; niat dan teguran berlanjut, jeda ikut terhitung |
 | 2026-12-11 | Sesi aplikasi yang masih berjalan atau sedang jeda langsung tampil di Beranda (total) dan linimasa Catatan sebagai "masih berjalan"; tersimpan ke database setelah aplikasinya ditutup > 3 menit |
 | 2026-12-11 | Pertanyaan niat (mode Tanya niat) diulang tiap kelipatan batas selama belum dijawab, memperbarui notifikasi yang sama. Bila Hiburan dijawab terlambat, teguran pertama datang di kelipatan batas berikutnya (tidak beruntun) |
+| 2026-12-13 | Catat shalat manual: sakelar Berjamaah, Di masjid, Qabliyah, Ba'diyah (nyala = ya, mati = tidak) plus catatan bebas. Ba'diyah tidak ditawarkan untuk Subuh dan Ashar. Tombol notifikasi shalat tetap |
+| 2026-12-13 | Tambah **Lokasi & tempat** (§5.12): catatan tempat yang disinggahi beserta durasinya, bukan jejak rute; tempat ditandai sendiri; tanpa peta; titik mentah 14 hari; tidak pernah ke server; fitur opsional. Geofence yang ditunda (2026-11-28) dihidupkan lagi untuk saran masjid saat shalat, tetap dikonfirmasi user |
+| 2026-12-13 | Tambah **Rekap berita harian** (§5.13): server di VPS mengambil RSS, AI memilih 5–10 berita dan menulis rekapnya, termasuk 1–2 slot di luar kebiasaan. Penilaian 3 pilihan (Penting · Biasa · Tidak perlu), bukan bintang 1–5, agar muat di tombol notifikasi |
+| 2026-12-13 | Pengecualian prinsip local-first: sebelum Fase 4, satu-satunya data yang keluar HP adalah penilaian rekap berita ke VPS pribadi |
+| 2026-12-13 | Urutan: M4 → M5 (shalat) → M5a Lokasi & tempat → M5b Rekap berita → M6–M8. M5 didahulukan dari lokasi karena saran masjid memakai notifikasi shalat |

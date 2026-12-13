@@ -69,6 +69,11 @@ export function buildPrayerSchedule(place: Place, fromDay: string, days: number,
 }
 
 /** Label tempat dan cara shalat; tempat dan jamaah boleh terisi sebagian. */
+/** Tidak ada ba'diyah setelah Subuh dan Ashar (waktu terlarang shalat sunnah setelahnya). */
+export function hasBadiyah(prayer: Prayer) {
+  return prayer !== 'subuh' && prayer !== 'ashar';
+}
+
 export function prayerPlaceLabel(p: { place: 'masjid' | 'lain' | null; congregation: boolean | null }): string {
   const cara = p.congregation === null ? null : p.congregation ? 'jamaah' : 'sendiri';
   if (p.place === 'masjid') return cara ? `Masjid · ${cara}` : 'Masjid';

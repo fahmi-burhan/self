@@ -61,6 +61,14 @@ describe('buildTimeline', () => {
     ]);
   });
 
+  it("shalat: ba'diyah dan catatan ikut tampil", () => {
+    const items = buildTimeline(DAY, {
+      ...empty,
+      prayers: [{ id: 'p2', prayer: 'maghrib', at: atTime(DAY, '18.05'), place: 'lain', congregation: false, qabliyah: false, badiyah: true, note: ' di kereta ' }],
+    });
+    expect(items[0].meta).toBe("Sendiri · ba'diyah · di kereta");
+  });
+
   it('sesi aplikasi yang sama dengan jeda ≤ 3 menit digabung jadi satu', () => {
     const s = (id: string, a: string, b: string, intent: string | null = null) => ({ id, label: 'YouTube', startAt: atTime(DAY, a), endAt: atTime(DAY, b), intent, pip: false });
     const items = buildTimeline(DAY, {

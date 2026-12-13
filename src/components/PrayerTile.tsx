@@ -5,25 +5,27 @@ import { Pressable, View } from 'react-native';
 import { deletePrayer, upsertPrayer, usePrayerLogs, useTodayPrayerTimes } from '@/db/prayer';
 import type { PrayerLog } from '@/db/schema';
 import { addDays, atTime, dayKey, hm, shortDay } from '@/lib/days';
-import { currentPrayer, PRAYER_LABEL, prayerPlaceLabel, PRAYERS, resolvePrayerAt, type DayTimes, type Prayer } from '@/lib/prayer';
+import { currentPrayer, hasBadiyah, PRAYER_LABEL, prayerPlaceLabel, PRAYERS, resolvePrayerAt, type DayTimes, type Prayer } from '@/lib/prayer';
 import { useColors } from '@/theme';
 
-import { Button, Chip, ChipRow, Sheet, Text, TimeField, Tile, useToast } from './ui';
-
-type Place = 'masjid' | 'lain';
+import { Button, Chip, ChipRow, Sheet, Text, TextArea, TimeField, Tile, useToast } from './ui';
 
 export function placeLabel(log: Pick<PrayerLog, 'place' | 'congregation'>) {
   return prayerPlaceLabel(log);
 }
 
-/** Sheet catat/ubah satu shalat (jam, tempat, jamaah, qabliyah, ba'diyah) untuk hari mana pun. */
+/**
+ * Sheet catat/ubah satu shalat untuk hari mana pun: jam, sakelar berjamaah / di masjid /
+ * qabliyah / ba'diyah (nyala = ya, mati = tidak), dan catatan. Ba'diyah tidak ada untuk Subuh dan Ashar.
+ */
 function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | null; day: string; times: DayTimes; log?: PrayerLog; onClose: () => void }) {
   const toast = useToast();
   const [time, setTime] = useState(hm(Date.now()));
-  const [place, setPlace] = useState<Place | null>(null);
-  const [congregation, setCongregation] = useState<boolean | null>(null);
+  const [jamaah, setJamaah] = useState(false);
+  const [masjid, setMasjid] = useState(false);
   const [qabliyah, setQabliyah] = useState(false);
   const [badiyah, setBadiyah] = useState(false);
+  const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,10 +36,11 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
     const nowFits = Math.abs(resolvePrayerAt(prayer, atTime(day, hm(now)), times) - now) < 60_000 && now >= times[prayer];
     const fallback = nowFits ? now : Math.min(times[prayer] + 10 * 60_000, now);
     setTime(hm(log?.at ?? fallback));
-    setPlace(log?.place ?? null);
-    setCongregation(log?.congregation ?? null);
+    setJamaah(log?.congregation === true);
+    setMasjid(log?.place === 'masjid');
     setQabliyah(log?.qabliyah ?? false);
     setBadiyah(log?.badiyah ?? false);
+    setNote(log?.note ?? '');
     setError(null);
   }, [prayer, log, times, day]);
 
@@ -47,7 +50,16 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
     const at = resolvePrayerAt(prayer, atTime(day, time), times);
     if (at < times[prayer] - 60_000) return setError(`Jam sebelum waktu ${PRAYER_LABEL[prayer]} masuk (${hm(times[prayer])}).`);
     if (at > Date.now()) return setError('Jam itu belum terjadi.');
-    upsertPrayer({ day, prayer, at, place, congregation, qabliyah, badiyah });
+    upsertPrayer({
+      day,
+      prayer,
+      at,
+      place: masjid ? 'masjid' : 'lain',
+      congregation: jamaah,
+      qabliyah,
+      badiyah: hasBadiyah(prayer) && badiyah,
+      note: note.trim() || null,
+    });
     toast(`${PRAYER_LABEL[prayer]} ${time} tersimpan.`);
     onClose();
   };
@@ -66,28 +78,13 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
         />
       </View>
       {prayer === 'isya' ? <Text variant="small">Jam setelah tengah malam (mis. 00.30) dicatat sebagai dini hari berikutnya.</Text> : null}
-      <View className="gap-1">
-        <Text variant="small" weight="semibold" tone="ink">
-          Tempat
-        </Text>
-        <ChipRow>
-          <Chip label="Masjid" selected={place === 'masjid'} onPress={() => setPlace(place === 'masjid' ? null : 'masjid')} />
-          <Chip label="Bukan masjid" selected={place === 'lain'} onPress={() => setPlace(place === 'lain' ? null : 'lain')} />
-        </ChipRow>
-      </View>
-      <View className="gap-1">
-        <Text variant="small" weight="semibold" tone="ink">
-          Cara
-        </Text>
-        <ChipRow>
-          <Chip label="Berjamaah" selected={congregation === true} onPress={() => setCongregation(congregation === true ? null : true)} />
-          <Chip label="Sendiri" selected={congregation === false} onPress={() => setCongregation(congregation === false ? null : false)} />
-        </ChipRow>
-      </View>
       <ChipRow>
+        <Chip label="Berjamaah" selected={jamaah} onPress={() => setJamaah(!jamaah)} />
+        <Chip label="Di masjid" selected={masjid} onPress={() => setMasjid(!masjid)} />
         <Chip label="Qabliyah" selected={qabliyah} onPress={() => setQabliyah(!qabliyah)} />
-        <Chip label="Ba'diyah" selected={badiyah} onPress={() => setBadiyah(!badiyah)} />
+        {hasBadiyah(prayer) ? <Chip label="Ba'diyah" selected={badiyah} onPress={() => setBadiyah(!badiyah)} /> : null}
       </ChipRow>
+      <TextArea label="Catatan" value={note} onChangeText={setNote} placeholder="Boleh dikosongkan" minLines={2} maxLength={500} />
       {error ? (
         <Text tone="warn" weight="semibold" accessibilityLiveRegion="polite">
           {error}

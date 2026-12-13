@@ -1,5 +1,5 @@
 import { atTime, hm } from './days';
-import { buildPrayerSchedule, currentPrayer, prayerPlaceLabel, prayerTimes, resolvePrayerAt } from './prayer';
+import { buildPrayerSchedule, currentPrayer, hasBadiyah, prayerPlaceLabel, prayerTimes, resolvePrayerAt } from './prayer';
 
 // Acuan: jadwal Kemenag Bimas Islam untuk KOTA JAKARTA (lewat api.myquran.com, id 1301).
 const JAKARTA = { lat: -6.1667, lng: 106.8167 };
@@ -71,5 +71,11 @@ describe('resolvePrayerAt', () => {
   });
   it('shalat lain tidak digeser', () => {
     expect(resolvePrayerAt('subuh', atTime('2026-12-10', '04.30'), times)).toBe(atTime('2026-12-10', '04.30'));
+  });
+});
+
+describe('hasBadiyah', () => {
+  it("tidak ada ba'diyah untuk Subuh dan Ashar", () => {
+    expect(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'].filter((p) => hasBadiyah(p as 'subuh'))).toEqual(['dzuhur', 'maghrib', 'isya']);
   });
 });

@@ -1,6 +1,6 @@
 # Rencana Pembangunan — self
 
-> Versi 0.1 (2026-11-28). Acuan: [PRD.md](PRD.md) v0.2 (disetujui), gaya di [mockup/self-mockup.html](mockup/self-mockup.html).
+> Versi 0.2 (2026-12-13). Acuan: [PRD.md](PRD.md) v0.3 (disetujui), gaya di [mockup/self-mockup.html](mockup/self-mockup.html). v0.2 menambah M5a (lokasi & tempat) dan M5b (rekap berita).
 
 ## Cara membaca dokumen ini
 
@@ -19,6 +19,8 @@
 | M3 | Database lokal + linimasa Catatan | ☑ 2026-12-09 (restart HP belum diuji; data terbukti tersimpan di file) |
 | M4 | Pemantau aplikasi penuh + mode observasi | ☐ |
 | M5 | Shalat: jadwal, notifikasi dua langkah | ☐ |
+| M5a | Lokasi & tempat: persinggahan, saran masjid | ☐ |
+| M5b | Rekap berita harian: server + AI + layar Berita | ☐ |
 | M6 | Tidur, kebiasaan (termasuk tersamar), puasa sunnah | ☐ |
 | M7 | Jurnal + muhasabah pekanan | ☐ |
 | M8 | Sampel notif bank, backup, onboarding, rapikan | ☐ |
@@ -157,6 +159,57 @@ Langkah:
 
 ---
 
+## M5a — Lokasi & tempat (PRD §5.12)
+
+**Tujuan:** aplikasi tahu tempat mana saja yang kamu singgahi dan berapa lama, dan notifikasi shalat menyarankan masjid saat kamu memang di masjid.
+
+Langkah:
+1. **Spike kecil (1–2 hari):** cara melacak lokasi di latar belakang yang hemat baterai dan bertahan di One UI. Dua kandidat: (a) `expo-location` dengan *background location task* dan geofencing, (b) Kotlin di dalam foreground service `usage-monitor` yang sudah ada. Baca dokumentasi SDK 58 dulu, lalu pilih satu.
+2. Izin **lokasi akurat + latar belakang** di Aturan (opsional) dengan penjelasan singkat; fitur mati dengan rapi bila ditolak.
+3. Tabel `place`, `location_point` (kedaluwarsa 14 hari), `place_visit`, lalu migration.
+4. **Logika murni + tes dulu:** pengelompokan titik menjadi persinggahan (diam ≥ 10 menit, radius ±100 m), pencocokan ke tempat yang ditandai, perjalanan di antara persinggahan, dan celah data ("lokasi tidak tercatat"). Fixture berupa rute sintetis.
+5. "Tandai tempat ini" (nama + jenis + radius), plus mengubah, menggabung, dan menghapus tempat di Aturan.
+6. Catatan: segmen tempat di garis hari, persinggahan di linimasa, usulan "Tempat baru · beri nama?".
+7. **Saran masjid:** bila pada jendela waktu shalat kamu berada di tempat berjenis masjid, notifikasi shalat menawarkan pilihan masjid dalam 1 ketukan. Teksnya hanya "di masjid", tanpa nama tempat.
+8. Pastikan nama tempat dan koordinat tidak muncul di notifikasi status, layar terkunci, maupun log.
+
+**Selesai bila:**
+- Selama **3 hari** pemakaian normal (termasuk ke masjid, layar mati lama, dan satu kali restart), persinggahan tercatat tanpa bolong yang tidak terjelaskan.
+- Saran masjid muncul tepat saat kamu shalat di masjid yang sudah ditandai, dan tidak muncul saat kamu di rumah.
+- Pemakaian baterai *self* tetap wajar dibanding sebelum M5a (cek di Settings → Battery).
+- Tes logika persinggahan lulus.
+
+---
+
+## M5b — Rekap berita harian (PRD §5.13)
+
+**Tujuan:** setiap pagi ada satu rekap 5–10 berita yang dipilih AI sesuai seleramu, bisa dinilai dari notifikasi, dan penilaian itu memengaruhi rekap berikutnya.
+
+**Sebelum mulai:** jawab pertanyaan terbuka PRD §14 (topik, sumber RSS, jam kirim, subdomain).
+
+Langkah server (folder `server/`, Node + Express 5 + better-sqlite3 + zod):
+1. Kerangka server + tabel `source`, `article`, `digest`, `digest_item`, `feedback`, `preference_profile`.
+2. Pengambil RSS + penggabungan berita yang sama. **Tes dulu** dengan fixture RSS.
+3. Pemanggil Claude API: penilaian penting/tidak memakai profil selera, lalu penulisan rekap 2–3 kalimat. Cek dokumentasi model dan harga terbaru dulu; hitung perkiraan biaya per hari.
+4. Pembaruan **profil selera** dari penilaian (ringkasan topik/sumber yang disukai dan tidak, plus contoh terbaru).
+5. API: `GET /digest/:tanggal`, `POST /feedback`; token akses pribadi; validasi zod.
+6. Pasang di VPS di belakang Caddy (HTTPS) dengan pm2, plus cron harian. Kunci API, token, dan alamat server hanya di VPS dan di konfigurasi lokal di luar repo.
+
+Langkah aplikasi:
+7. Tabel `news_digest`, `news_item`, `news_feedback` (dengan antrean kirim), lalu migration.
+8. **Spike kecil:** mengambil rekap pada jamnya lewat foreground service yang sudah ada, lalu memasang notifikasi berisi judul teratas + `Penting` · `Biasa` · `Tidak perlu`. Cadangan: notifikasi tanpa isi, rekap diambil saat aplikasi dibuka.
+9. Ubin Berita di Beranda → layar daftar dengan ujung "Itu saja untuk hari ini", penilaian per berita, chip alasan, tautan ke artikel asli, arsip 30 hari.
+10. Pengiriman penilaian saat ada koneksi; tidak ada data lain yang dikirim.
+
+**Selesai bila:**
+- Selama **7 hari** rekap datang pada jamnya (atau gagal dengan jujur: "rekap hari ini belum tersedia").
+- Penilaian dari notifikasi tersimpan di HP dan sampai di server, termasuk yang dibuat saat offline.
+- Setelah sepekan menilai, kamu merasa rekapnya makin relevan (penilaian subjektifmu, dibahas di muhasabah).
+- Biaya AI per hari tercatat dan sesuai perkiraan.
+- Tes RSS, penggabungan berita, dan validasi API lulus.
+
+---
+
 ## M6 — Tidur, kebiasaan, puasa sunnah
 
 Langkah:
@@ -218,3 +271,6 @@ Langkah:
 | Build Android di Windows bermasalah | M0 | EAS Build di cloud |
 | Estimasi tidur meleset | M6 | Konfirmasi pagi selalu ada; ubah ambang |
 | Awal bulan Hijriah beda dengan Kemenag | M6 | Koreksi ±1 hari manual |
+| Lokasi latar belakang boros baterai / dimatikan One UI | M5a | Menumpang foreground service `usage-monitor`; geofence saja tanpa persinggahan otomatis |
+| Rekap berita tidak terambil tepat waktu di HP | M5b | Notifikasi tanpa isi + ambil saat aplikasi dibuka; FCM bila perlu |
+| Biaya atau kegagalan API AI | M5b | Model kelas Haiku, batasi jumlah artikel per hari; rekap tanpa AI (urutan sumber) sebagai cadangan |
