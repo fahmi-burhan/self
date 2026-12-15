@@ -36,6 +36,13 @@
       "when": 1797307864680,
       "tag": "0004_places",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797317550587,
+      "tag": "0005_news",
+      "breakpoints": true
     }
   ]
 }

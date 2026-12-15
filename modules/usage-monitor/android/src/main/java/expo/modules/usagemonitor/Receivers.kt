@@ -12,6 +12,7 @@ class BootReceiver : BroadcastReceiver() {
     PrayerAlarm.scheduleNext(context)
     Reminder.scheduleNext(context)
     DailyReminder.scheduleNext(context)
+    News.scheduleNext(context)
     if (!Prefs(context).enabled) return
     MonitorLog.append(context, "BOOT ${intent.action?.substringAfterLast('.')}")
     try {

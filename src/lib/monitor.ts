@@ -3,6 +3,7 @@
  * mode observasi 14 hari (PRD §5.1), dan baseline.
  */
 import { addDays, dayBounds } from './days';
+import { isChoice, parseDigest, type NewsDigest, type ParsedRating } from './news';
 import { MERGE_GAP_MS } from './timeline';
 
 export type Intent = 'belajar' | 'hiburan' | 'lainnya';
@@ -46,6 +47,8 @@ export function parseMonitorEvents(lines: string[]) {
   const fasts: ParsedFast[] = [];
   const notifs: ParsedNotif[] = [];
   const locs: ParsedLoc[] = [];
+  const digests: NewsDigest[] = [];
+  const ratings: ParsedRating[] = [];
   let invalid = 0;
 
   for (const line of lines) {
@@ -88,11 +91,15 @@ export function parseMonitorEvents(lines: string[]) {
       notifs.push({ packageName: e.pkg, postedAt: e.at, title: typeof e.title === 'string' ? e.title : '', body: typeof e.body === 'string' ? e.body : '' });
     } else if (e.type === 'loc' && isNum(e.at) && isNum(e.lat) && isNum(e.lng) && isNum(e.acc) && Math.abs(e.lat) <= 90 && Math.abs(e.lng) <= 180) {
       locs.push({ at: e.at, lat: e.lat, lng: e.lng, acc: e.acc });
+    } else if (e.type === 'news' && parseDigest(e.digest)) {
+      digests.push(parseDigest(e.digest)!);
+    } else if (e.type === 'news_fb' && typeof e.item === 'string' && isChoice(e.choice) && isNum(e.at)) {
+      ratings.push({ itemId: e.item, choice: e.choice, at: e.at });
     } else {
       invalid++;
     }
   }
-  return { sessions, intents, gaps, prayers, screens, sleeps, fasts, notifs, locs, invalid };
+  return { sessions, intents, gaps, prayers, screens, sleeps, fasts, notifs, locs, digests, ratings, invalid };
 }
 
 type SessionLike = { label: string; startAt: number; endAt: number; intent: string | null };

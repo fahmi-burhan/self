@@ -184,7 +184,10 @@ Aplikasi menampilkan peringatan di beranda bila salah satu izin dicabut atau ser
   - Ikut dikunci (§5.10).
   - **Tidak disinkronkan ke server**, termasuk di Fase 4, kecuali dengan izin eksplisit dan enkripsi *end-to-end*.
 - **Izin:** butuh lokasi **akurat** dan **latar belakang**. Fitur ini opsional. Bila izinnya ditolak, fitur mati dan jadwal shalat tetap memakai lokasi kasar.
-- **Hemat baterai:** tidak memakai GPS terus-menerus. Geofence untuk tempat yang ditandai, ditambah pembaruan lokasi berdaya rendah dengan jarak minimum ±100 m. Bila memungkinkan, menumpang *foreground service* `usage-monitor` yang sudah terbukti bertahan di One UI (dicek di dokumentasi SDK 58/Android saat implementasi).
+- **Hemat baterai** (dipilih pemilik 2026-12-15, opsi "pembaruan berkala"): tidak memakai GPS terus-menerus dan tanpa geofence. Lokasi menumpang *foreground service* `usage-monitor` (tipe `specialUse|location`):
+  - pembaruan tiap 5 menit kualitas BALANCED (Wi-Fi/seluler, ±20–50 m), hanya dicatat bila pindah ≥ 100 m;
+  - titik pasif dari lokasi yang diminta aplikasi lain (tanpa biaya baterai tambahan);
+  - satu titik saat layar dinyalakan (paling sering 10 menit sekali) dan saat waktu shalat masuk.
 - **Celah data:** GPS mati, izin dicabut, atau service mati ditampilkan sebagai "lokasi tidak tercatat", bukan perjalanan.
 
 ### 5.13 Rekap berita harian
@@ -192,15 +195,15 @@ Aplikasi menampilkan peringatan di beranda bila salah satu izin dicabut atau ser
 **Tujuan:** mengganti kebiasaan "cek kabar" di portal berita dan media sosial (yang tanpa ujung) dengan **satu rekap tertutup berisi 5–10 berita penting per hari**. Ini melayani prioritas #1 (mengurangi scroll). Ukurannya: waktu di aplikasi berita/sosmed dibandingkan sebelum fitur ini, dari data §5.2.
 
 **Di server (VPS pribadi):**
-1. **Cron** harian (sebelum jam kirim) mengambil berita dari **RSS** sumber yang dipilih pemilik. Bahannya hanya judul dan cuplikan RSS; isi halaman artikel tidak diambil (*scraping*).
+1. Penjadwal di proses server (bukan cron) setiap hari setelah **06.00 WIB** mengambil berita dari **RSS** (daftar di `server/src/sources.ts`); bila server sempat mati, rekap dibuat begitu hidup lagi. Bahannya hanya judul dan cuplikan RSS; isi halaman artikel tidak diambil (*scraping*).
 2. Berita yang sama dari beberapa sumber digabung.
 3. **AI** (model Claude kelas Haiku; model dan biaya dicek saat membangun) menilai pentingnya tiap berita memakai **profil selera** dari penilaian sebelumnya, beserta contoh berita yang pernah dinilai "Penting" dan "Tidak perlu".
 4. AI menulis rekap **2–3 kalimat** per berita dengan bahasa sendiri, plus **tautan ke artikel asli** dan nama sumbernya.
 5. Hasilnya disimpan sebagai rekap hari itu: 5–10 berita, termasuk **1–2 slot "di luar kebiasaanmu"** (ditandai) agar profil selera tidak makin sempit (*filter bubble*).
 
 **Di aplikasi:**
-- **Notifikasi harian** pada jam pilihan berisi judul berita teratas dan tombol `Penting` · `Biasa` · `Tidak perlu`. Mengetuk notifikasi membuka layar Berita.
-- Cara mengambil rekap ditentukan lewat uji kecil saat milestone. Pilihan utama: *foreground service* yang sudah ada mengambil rekap pada jamnya, lalu memasang notifikasi. Cadangan: notifikasi lokal "Rekap berita hari ini siap" tanpa isi, dan rekap diambil saat aplikasi dibuka. Push FCM baru dipertimbangkan bila keduanya tidak andal.
+- **Notifikasi harian pukul 06.30** berisi judul berita teratas dan tombol `Penting` · `Biasa` · `Tidak perlu`. Mengetuk notifikasi membuka layar Berita.
+- Pengambilan: alarm 06.30 di modul Kotlin mengambil rekap dari server lalu memasang notifikasi; bila gagal dicoba lagi 3× tiap 20 menit, lalu notifikasi tanpa isi dan rekap diambil saat aplikasi dibuka. Push FCM baru dipertimbangkan bila ini tidak andal. Alamat server dan token diisi di layar Berita dan disimpan di HP.
 - **Ubin Berita** di Beranda membuka **layar daftar**. Tidak ada tab baru; menu bawah tetap 5 tab.
 - Daftar punya **ujung yang jelas** ("Itu saja untuk hari ini"), tanpa "muat lebih banyak" dan tanpa feed tak berujung. Rekap hari-hari sebelumnya bisa dibuka lagi (30 hari terakhir).
 - **Penilaian per berita: `Penting` · `Biasa` · `Tidak perlu`**, ditambah chip alasan opsional (`Topik tidak relevan` · `Sudah tahu` · `Judul memancing`). Penilaian bersifat opsional; berita yang tidak dinilai tidak dianggap apa-apa.
@@ -348,11 +351,7 @@ Ini mengukur **aplikasinya**, bukan menilai penggunanya.
 
 ## 14. Pertanyaan terbuka
 
-Untuk rekap berita (§5.13), dijawab sebelum milestone-nya dimulai:
-
-1. Topik yang diutamakan (misalnya nasional, ekonomi, teknologi, dunia Islam, internasional) dan daftar sumber RSS.
-2. Jam notifikasi rekap.
-3. Subdomain di VPS untuk API berita (dicatat di luar repo).
+Belum ada. Pertanyaan rekap berita (topik, jam kirim, subdomain) dijawab 2026-12-15, lihat §15.
 
 ## 15. Log keputusan
 
@@ -398,4 +397,7 @@ Untuk rekap berita (§5.13), dijawab sebelum milestone-nya dimulai:
 | 2026-12-13 | Tambah **Rekap berita harian** (§5.13): server di VPS mengambil RSS, AI memilih 5–10 berita dan menulis rekapnya, termasuk 1–2 slot di luar kebiasaan. Penilaian 3 pilihan (Penting · Biasa · Tidak perlu), bukan bintang 1–5, agar muat di tombol notifikasi |
 | 2026-12-13 | Pengecualian prinsip local-first: sebelum Fase 4, satu-satunya data yang keluar HP adalah penilaian rekap berita ke VPS pribadi |
 | 2026-12-13 | Urutan: M4 → M5 (shalat) → M5a Lokasi & tempat → M5b Rekap berita → M6–M8. M5 didahulukan dari lokasi karena saran masjid memakai notifikasi shalat |
+| 2026-12-15 | Lokasi (§5.12) memakai opsi "pembaruan berkala": tiap 5 menit bila pindah ≥ 100 m (BALANCED) + titik pasif + titik saat layar menyala dan waktu shalat, menumpang service pemantau. Geofence tidak dipakai |
+| 2026-12-15 | Topik rekap berita: nasional, yang viral di media sosial, dan internasional dengan sudut sistem pemerintahan dan sistem sosial (geopolitik, negeri-negeri Muslim termasuk Palestina, kebijakan negara besar, keluarga dan moral publik). Sumber awal 18 RSS (Antara, CNN Indonesia, Tempo, detik, kumparan, BBC Indonesia, Republika, CNBC Indonesia, Google Trends ID, VIVA, Al Jazeera, Middle East Eye) |
+| 2026-12-15 | Rekap berita dikirim pukul 06.30; model `claude-haiku-5-5` (± $0,10/1 juta token masuk, < 1 sen dolar per hari). Server dipasang di VPS oleh Claude lewat SSH; kunci Claude API diisi pemilik sendiri di `server/.env` |
 | 2026-12-15 | Server tetap di folder `server/` di repo ini, bukan repo terpisah: kontrak API (zod) dipakai bersama aplikasi dan server. VPS meng-clone repo dengan deploy key read-only; rahasia hanya di `server/.env` di VPS. Dipisah nanti bila Fase 4 menjadikannya produk multi-user atau visibilitas repo perlu dibedakan |

@@ -23,6 +23,7 @@ internal object Channels {
   const val DAILY = "daily_v2"
   const val SLEEP = "sleep_v2"
   const val FASTING = "fasting_v2"
+  const val NEWS = "news"
 
   private val OLD = listOf("monitor_alert", "prayer", "daily", "sleep", "fasting")
 
@@ -33,6 +34,7 @@ internal object Channels {
     Triple(DAILY, "Jurnal, muhasabah, dan pengingat", false),
     Triple(SLEEP, "Konfirmasi tidur", false),
     Triple(FASTING, "Pengingat puasa sunnah", false),
+    Triple(NEWS, "Rekap berita pagi", false),
   )
 
   fun ensureAll(context: Context) {

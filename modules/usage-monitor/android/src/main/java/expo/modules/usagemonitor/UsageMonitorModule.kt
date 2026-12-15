@@ -139,6 +139,11 @@ class UsageMonitorModule : Module() {
     /** Tempat yang ditandai (JSON array {kind, lat, lng, radius}) untuk saran masjid di notifikasi shalat. */
     Function("setPlaces") { json: String -> LocationTracker.setPlaces(context, json) }
 
+    // Rekap berita (M5b): alamat server + token disimpan di HP; alarm 06.30.
+    Function("setNewsConfig") { url: String, token: String, enabled: Boolean -> News.configure(context, url, token, enabled) }
+    Function("getNewsConfig") { News.config(context) }
+    Function("cancelNewsNotification") { News.cancelNotification(context) }
+
     /** Lokasi akurat sekarang untuk "Tandai tempat ini"; null bila izin belum ada atau gagal. */
     AsyncFunction("getPreciseLocation") { promise: Promise ->
       LocationTracker.fixNow(context) { loc ->

@@ -1,6 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
-import { Activity, ChevronLeft, ChevronRight, Fingerprint, ListChecks, MapPin, Minus, Plus } from 'lucide-react-native';
+import { Activity, ChevronLeft, ChevronRight, Fingerprint, ListChecks, MapPin, Minus, Newspaper, Plus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, Pressable, Switch, View } from 'react-native';
 
@@ -100,6 +100,7 @@ export default function Aturan() {
   const [locating, setLocating] = useState(false);
   // dibaca ulang tiap render (murah; berubah setelah kembali dari layar Lokasi & tempat)
   const locationOn = UsageMonitor.getLocationStatus().enabled;
+  const newsOn = UsageMonitor.getNewsConfig().enabled;
   const hijriCorrection = useSetting('hijriCorrection', 0);
   const fastReminder = useSetting('fastReminder', true);
   const journalReminder = useSetting('journalReminder', true);
@@ -317,6 +318,11 @@ export default function Aturan() {
           </Text>
           <IconButton icon={Plus} label="Tambah koreksi" onPress={() => changePrayer('prayerCorrection', Math.min(10, correction + 1))} />
         </View>
+      </Tile>
+
+      <Tile wide>
+        <Text variant="kicker">Berita</Text>
+        <Row icon={Newspaper} label="Rekap berita pagi" value={newsOn ? '06.30' : 'Mati'} onPress={() => router.push('/berita')} />
       </Tile>
 
       <Tile wide>

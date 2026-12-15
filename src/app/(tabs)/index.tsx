@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { GapTile } from '@/components/GapTile';
 import { LogHabitSheet } from '@/components/LogHabitSheet';
+import { NewsTile } from '@/components/NewsTile';
 import { PrayerTile } from '@/components/PrayerTile';
 import { SetupCheck } from '@/components/SetupCheck';
 import { SleepTile } from '@/components/SleepTile';
@@ -166,6 +167,8 @@ export default function Beranda() {
       ) : null}
 
       <PrayerTile />
+
+      <NewsTile />
 
       <TileRow>
         <SleepTile />

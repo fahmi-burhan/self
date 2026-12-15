@@ -60,6 +60,10 @@
       android:name="expo.modules.usagemonitor.DailyReminderReceiver"
       android:exported="false" />
 
+    <receiver
+      android:name="expo.modules.usagemonitor.NewsReceiver"
+      android:exported="false" />
+
     <!-- Hanya BSI, wondr by BNI, DANA yang diproses (whitelist di NotifReader.kt). -->
     <service
       android:name="expo.modules.usagemonitor.NotifReader"

@@ -230,3 +230,36 @@ export type HabitLog = typeof habitLog.$inferSelect;
 export type PrayerLog = typeof prayerLog.$inferSelect;
 export type SleepLog = typeof sleepLog.$inferSelect;
 export type UsageSession = typeof usageSession.$inferSelect;
+
+/** Berita dari rekap harian (M5b). `id` = ID berita dari server; disimpan 30 hari. */
+export const newsItem = sqliteTable(
+  'news_item',
+  {
+    ...meta,
+    day: text('day').notNull(),
+    rank: integer('rank').notNull(),
+    category: text('category', { enum: ['nasional', 'viral', 'internasional'] }).notNull(),
+    title: text('title').notNull(),
+    summary: text('summary').notNull(),
+    url: text('url').notNull(),
+    /** JSON string[] nama sumber */
+    sources: text('sources').notNull(),
+    outside: integer('outside', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [index('news_item_day_idx').on(t.day, t.rank)],
+);
+
+/** Penilaian berita (M5b). `sent_at` kosong = masih di antrean kirim ke server. */
+export const newsFeedback = sqliteTable(
+  'news_feedback',
+  {
+    ...meta,
+    itemId: text('item_id').notNull(),
+    choice: text('choice', { enum: ['penting', 'biasa', 'tidak'] }).notNull(),
+    /** JSON NewsReason[] (hanya untuk "tidak") */
+    reasons: text('reasons').notNull(),
+    at: integer('at').notNull(),
+    sentAt: integer('sent_at'),
+  },
+  (t) => [uniqueIndex('news_feedback_item_idx').on(t.itemId)],
+);

@@ -185,7 +185,9 @@ Langkah:
 
 **Tujuan:** setiap pagi ada satu rekap 5–10 berita yang dipilih AI sesuai seleramu, bisa dinilai dari notifikasi, dan penilaian itu memengaruhi rekap berikutnya.
 
-**Sebelum mulai:** jawab pertanyaan terbuka PRD §14 (topik, sumber RSS, jam kirim, subdomain).
+**Sebelum mulai:** pertanyaan PRD §14 sudah dijawab 2026-12-15 (topik, 06.30, dipasang Claude lewat SSH).
+
+**Dikerjakan 2026-12-15:** server (`server/`, 16 tes) dan sisi aplikasi (alarm 06.30 di `News.kt`, layar `berita`, ubin Beranda, antrean penilaian). Rekap dibuat penjadwal di proses server setelah 06.00 WIB, bukan cron. Yang dikirim hanya ID berita + penilaian + alasan.
 
 Langkah server (folder `server/`, Node + Express 5 + better-sqlite3 + zod):
 1. Kerangka server di folder `server/` **di repo ini** (bukan repo terpisah), dengan `package.json` dan `node_modules` sendiri. Keluarkan `server/` dari Metro (`metro.config.js`), `tsconfig` aplikasi, dan jest supaya kode Express tidak ikut terbaca saat build APK. Lalu buat tabel `source`, `article`, `digest`, `digest_item`, `feedback`, `preference_profile`.

@@ -20,6 +20,8 @@ export type MonitorStatus = {
 
 export type SoundChannel = { id: string; name: string; sound: string; vibrate: boolean; enabled: boolean };
 
+export type NewsConfig = { url: string; token: string; enabled: boolean };
+
 export type LocationStatus = {
   /** fitur Lokasi & tempat dinyalakan di Aturan */
   enabled: boolean;
@@ -64,6 +66,10 @@ type UsageMonitorNative = {
   setPlaces(json: string): void;
   /** Lokasi akurat sekarang (Android 11+); null bila izin belum ada atau gagal. */
   getPreciseLocation(): Promise<{ lat: number; lng: number; acc: number; time: number } | null>;
+  /** Rekap berita (M5b): alamat server, token, dan alarm 06.30. */
+  setNewsConfig(url: string, token: string, enabled: boolean): void;
+  getNewsConfig(): NewsConfig;
+  cancelNewsNotification(): void;
   /** true bila berhasil (Android 13+ dan activity tersedia). */
   setRecentsPreviewHidden(hidden: boolean): boolean;
   hasNotificationAccess(): boolean;
