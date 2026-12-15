@@ -61,10 +61,14 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/android/",
-      "/modules/"
+      "/modules/",
+      "<rootDir>/server/"
     ],
     "setupFiles": [
       "./jest.setup.js"
+    ],
+    "modulePathIgnorePatterns": [
+      "<rootDir>/server/"
     ]
   }
 }

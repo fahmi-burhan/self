@@ -45,3 +45,8 @@ example
 # build output modul native lokal
 modules/*/android/build/
 modules/*/android/.cxx/
+
+# server rekap berita: rahasia dan data hanya di VPS
+server/.env
+server/data/
+server/dist/
