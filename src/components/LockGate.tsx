@@ -29,7 +29,8 @@ export function LockGate({ children }: { children: ReactNode }) {
   }, [enabled]);
   const [unlocked, setUnlocked] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const busy = useRef(false);
+  const pending = useRef(false);
+  const attempt = useRef(0);
   const backgroundAt = useRef<number | null>(null);
   const unlockedRef = useRef(false);
   useEffect(() => {
@@ -37,8 +38,11 @@ export function LockGate({ children }: { children: ReactNode }) {
   }, [unlocked]);
 
   const unlock = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
+    // Permintaan sebelumnya bisa tertahan tanpa pernah tampil (mis. aplikasi dibuka saat layar HP
+    // masih terkunci). Batalkan dulu, jangan abaikan ketukan.
+    if (pending.current) await LocalAuthentication.cancelAuthenticate().catch(() => {});
+    const mine = ++attempt.current;
+    pending.current = true;
     try {
       const [hasHardware, enrolled] = await Promise.all([
         LocalAuthentication.hasHardwareAsync(),
@@ -54,6 +58,7 @@ export function LockGate({ children }: { children: ReactNode }) {
         cancelLabel: 'Batal',
         disableDeviceFallback: false,
       });
+      if (mine !== attempt.current) return; // sudah digantikan permintaan yang lebih baru
       if (result.success) {
         setUnlocked(true);
         setMessage(null);
@@ -61,20 +66,25 @@ export function LockGate({ children }: { children: ReactNode }) {
         setMessage('Belum berhasil membuka. Coba lagi.');
       }
     } finally {
-      busy.current = false;
+      if (mine === attempt.current) pending.current = false;
     }
   }, []);
 
   useEffect(() => {
     if (!enabled) return;
-    if (!unlockedRef.current) unlock();
+    // Minta sidik jari hanya saat aplikasi benar-benar tampil di layar.
+    if (!unlockedRef.current && AppState.currentState === 'active') unlock();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') backgroundAt.current = Date.now();
-      if (s === 'active' && backgroundAt.current && Date.now() - backgroundAt.current > RELOCK_AFTER_MS) {
-        setUnlocked(false);
-        unlock();
+      if (s === 'active') {
+        if (backgroundAt.current && Date.now() - backgroundAt.current > RELOCK_AFTER_MS) {
+          setUnlocked(false);
+          unlock();
+        } else if (!unlockedRef.current && !pending.current) {
+          unlock();
+        }
+        backgroundAt.current = null;
       }
-      if (s === 'active') backgroundAt.current = null;
     });
     return () => sub.remove();
   }, [unlock, enabled]);
