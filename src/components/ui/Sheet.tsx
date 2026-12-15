@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Keyboard, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from './Text';
+import { useKeyboardHeight } from './useKeyboardHeight';
 
 const ENTER_MS = 240;
 const EXIT_MS = 180; // keluar sedikit lebih cepat dari masuk
@@ -18,16 +19,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   const [panelHeight, setPanelHeight] = useState(480);
   const progress = useRef(new Animated.Value(0)).current;
   const reduceMotion = useRef(false);
-  const [keyboard, setKeyboard] = useState(0);
-
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+  const keyboard = useKeyboardHeight();
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((v) => {

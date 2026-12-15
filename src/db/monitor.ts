@@ -16,6 +16,7 @@ import { db } from './client';
 import { getSetting, setSetting } from './data';
 import { importPrayerEvents, pushPrayerSchedule, refreshPlace } from './prayer';
 import { importNotifs, pruneExpiredSamples } from './finance';
+import { pushLoggedState } from './gaps';
 import { pushDailyReminders } from './journal';
 import { newRow } from './rows';
 import { ensureNightEstimates, importFasts, importScreens, importSleeps, pushReminders } from './sleep';
@@ -108,6 +109,7 @@ export function useMonitorSync() {
         finishObservationIfDue();
         ensureNightEstimates();
         pruneExpiredSamples();
+        pushLoggedState();
       } catch (e) {
         if (__DEV__) console.warn('[monitor] sinkronisasi gagal', e);
       }

@@ -30,6 +30,10 @@ type UsageMonitorNative = {
   /** json = JSON.stringify({day, prayer, label, at}[]) */
   setPrayerSchedule(json: string, enabled: boolean): void;
   canScheduleExactAlarms(): boolean;
+  /** Tutup notifikasi waktu shalat itu (sudah dicatat di aplikasi). */
+  cancelPrayerNotification(prayer: string): void;
+  /** json = JSON.stringify({[day]: {prayers: string[], sleep: boolean}}) — yang sudah tercatat, 3 hari terakhir */
+  setLoggedState(json: string): void;
   /** json = JSON.stringify({day, at, reason}[]) — pengingat puasa sunnah */
   setReminders(json: string, enabled: boolean): void;
   /** json = JSON.stringify({at, kind: 'jurnal'|'muhasabah', title, text, route}[]) */

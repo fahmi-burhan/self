@@ -99,18 +99,27 @@ function isyaAt(day: string) {
 }
 
 /** Pengingat jurnal (Isya + 60 menit, tiap hari) dan muhasabah (Ahad, Isya + 30 menit), 14 hari ke depan. */
+/** Jam pengingat "Kemarin belum tercatat". */
+export const GAP_REMINDER_AT = '07.00';
+
 export function pushDailyReminders() {
   const journalOn = getSetting('journalReminder', true);
   const muhasabahOn = getSetting('muhasabahReminder', true);
   const backupOn = getSetting('backupReminder', true);
+  const gapOn = getSetting('gapReminder', true);
   const today = dayKey();
-  const list: { at: number; kind: string; title: string; text: string; route: string }[] = [];
+  const list: { at: number; kind: string; title: string; text: string; route: string; day?: string }[] = [];
   for (let i = 0; i < 14; i++) {
     const day = addDays(today, i);
     const isya = isyaAt(day);
     const [y, m, d] = day.split('-').map(Number);
     const weekday = new Date(y, m - 1, d).getDay();
     const sunday = weekday === 0;
+    // Pagi: shalat/tidur kemarin yang belum tercatat. Isinya dihitung Kotlin saat berbunyi.
+    if (gapOn) {
+      const prev = addDays(day, -1);
+      list.push({ at: atTime(day, GAP_REMINDER_AT), kind: 'gap', title: 'Kemarin belum tercatat', text: '', route: `catatan?day=${prev}`, day: prev });
+    }
     if (backupOn && weekday === 5) {
       list.push({ at: atTime(day, '20.00'), kind: 'backup', title: 'Backup pekanan', text: 'Data self hanya ada di HP ini. Simpan salinannya.', route: 'aturan' });
     }

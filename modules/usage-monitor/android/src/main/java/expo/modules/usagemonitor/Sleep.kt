@@ -156,6 +156,7 @@ class SleepReceiver : BroadcastReceiver() {
     val kind = intent.getStringExtra("kind") ?: "malam"
     EventQueue.append(context, JSONObject().put("type", "sleep").put("start", start).put("end", end).put("kind", kind).put("source", "terkonfirmasi"))
     MonitorLog.append(context, "SLEEP terkonfirmasi $kind ${hm(start)}–${hm(end)}")
+    if (kind == "malam") Logged.addSleep(context, dayKey(end))
     context.getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("id", 0))
   }
 }

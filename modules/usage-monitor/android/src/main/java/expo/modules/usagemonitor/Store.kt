@@ -174,3 +174,62 @@ internal object MonitorLog {
     file(context).delete()
   }
 }
+
+/**
+ * Yang sudah tercatat per hari: shalat dan tidur malam (dikonfirmasi/diisi). Dua sumber digabung:
+ * kiriman aplikasi (setLoggedState, menggantikan semua) dan tombol notifikasi (ditambah di sini,
+ * karena aplikasi mungkin belum dibuka). Disimpan 5 hari terakhir. Aturan sama dengan src/lib/gaps.ts.
+ */
+internal object Logged {
+  private val PRAYERS = listOf("subuh", "dzuhur", "ashar", "maghrib", "isya")
+  private val LABEL = mapOf("subuh" to "Subuh", "dzuhur" to "Dzuhur", "ashar" to "Ashar", "maghrib" to "Maghrib", "isya" to "Isya")
+
+  private fun prefs(context: Context) = context.getSharedPreferences("logged", Context.MODE_PRIVATE)
+
+  private fun read(context: Context, key: String): JSONObject =
+    try { JSONObject(prefs(context).getString(key, "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+
+  @Synchronized
+  fun setFromApp(context: Context, json: String) {
+    prefs(context).edit().putString("app", json).apply()
+  }
+
+  @Synchronized
+  private fun addLocal(context: Context, day: String, update: (JSONObject) -> Unit) {
+    val all = read(context, "local")
+    val d = all.optJSONObject(day) ?: JSONObject().put("prayers", JSONArray()).put("sleep", false)
+    update(d)
+    all.put(day, d)
+    // buang hari yang lebih dari 5 hari
+    val keep = all.keys().asSequence().toList().sortedDescending().take(5).toSet()
+    for (k in all.keys().asSequence().toList()) if (k !in keep) all.remove(k)
+    prefs(context).edit().putString("local", all.toString()).apply()
+  }
+
+  fun addPrayer(context: Context, day: String, prayer: String) = addLocal(context, day) { it.getJSONArray("prayers").put(prayer) }
+
+  fun addSleep(context: Context, day: String) = addLocal(context, day) { it.put("sleep", true) }
+
+  private fun loggedPrayers(context: Context, day: String): Set<String> {
+    val out = mutableSetOf<String>()
+    for (key in listOf("app", "local")) {
+      val arr = read(context, key).optJSONObject(day)?.optJSONArray("prayers") ?: continue
+      for (i in 0 until arr.length()) out.add(arr.optString(i))
+    }
+    return out
+  }
+
+  fun hasPrayer(context: Context, day: String, prayer: String) = prayer in loggedPrayers(context, day)
+
+  /** null bila tidak ada yang kosong; selain itu teks singkat seperti di gapText (src/lib/gaps.ts). */
+  fun gapText(context: Context, day: String): String? {
+    val logged = loggedPrayers(context, day)
+    val missing = PRAYERS.filter { it !in logged }
+    val sleep = listOf("app", "local").any { read(context, it).optJSONObject(day)?.optBoolean("sleep") == true }
+    val parts = mutableListOf<String>()
+    if (missing.size == PRAYERS.size) parts.add("kelima shalat")
+    else if (missing.isNotEmpty()) parts.add(missing.joinToString(", ") { LABEL[it] ?: it })
+    if (!sleep) parts.add("tidur malam")
+    return if (parts.isEmpty()) null else parts.joinToString(" · ")
+  }
+}

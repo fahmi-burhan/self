@@ -11,7 +11,7 @@ import { setSetting, updateAppRule, useAppRules, useHabits, useSetting } from '@
 import { pushMonitorConfig, startMonitor, stopMonitor } from '@/db/monitor';
 import { pushPrayerSchedule, refreshPlace, type SavedPlace } from '@/db/prayer';
 import { formatDuration } from '@/lib/days';
-import { pushDailyReminders } from '@/db/journal';
+import { GAP_REMINDER_AT, pushDailyReminders } from '@/db/journal';
 import { pushReminders } from '@/db/sleep';
 import { formatHijri, toHijri } from '@/lib/hijri';
 import { dayKey, hm, shortDay } from '@/lib/days';
@@ -101,6 +101,7 @@ export default function Aturan() {
   const fastReminder = useSetting('fastReminder', true);
   const journalReminder = useSetting('journalReminder', true);
   const muhasabahReminder = useSetting('muhasabahReminder', true);
+  const gapReminder = useSetting('gapReminder', true);
   const habitCount = useHabits().length;
   const lastBackupAt = useSetting<number | null>('lastBackupAt', null);
   const backupReminder = useSetting('backupReminder', true);
@@ -141,7 +142,7 @@ export default function Aturan() {
     }
   };
 
-  const changeDaily = (key: 'journalReminder' | 'muhasabahReminder' | 'backupReminder', value: boolean) => {
+  const changeDaily = (key: 'journalReminder' | 'muhasabahReminder' | 'backupReminder' | 'gapReminder', value: boolean) => {
     setSetting(key, value);
     pushDailyReminders();
   };
@@ -344,9 +345,10 @@ export default function Aturan() {
       </Tile>
 
       <Tile wide>
-        <Text variant="kicker">Jurnal & muhasabah</Text>
+        <Text variant="kicker">Pengingat</Text>
         {(
           [
+            ['gapReminder', gapReminder, 'Kemarin belum tercatat', `Pukul ${GAP_REMINDER_AT}, bila ada shalat atau tidur kemarin yang kosong`],
             ['journalReminder', journalReminder, 'Pengingat jurnal', 'Setiap hari, sekitar 1 jam setelah Isya'],
             ['muhasabahReminder', muhasabahReminder, 'Pengingat muhasabah', 'Ahad, sekitar 30 menit setelah Isya'],
           ] as const

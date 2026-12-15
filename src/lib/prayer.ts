@@ -7,7 +7,7 @@
  */
 import { CalculationMethod, Coordinates, Madhab, PrayerTimes } from 'adhan';
 
-import { addDays } from './days';
+import { addDays, hm as hmOf } from './days';
 
 export const PRAYERS = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'] as const;
 export type Prayer = (typeof PRAYERS)[number];
@@ -84,10 +84,22 @@ export function prayerPlaceLabel(p: { place: 'masjid' | 'lain' | null; congregat
 const DAY_MS = 24 * 60 * 60_000;
 
 /**
- * Jam di isian → waktu shalat. Isya boleh lewat tengah malam: jam yang lebih awal dari
- * waktu Isya masuk dibaca sebagai dini hari esoknya (mis. 00.30).
+ * Jam di isian → waktu shalat. Isya boleh lewat tengah malam: jam pagi (sebelum Dzuhur) dibaca
+ * sebagai dini hari esoknya (mis. 00.30). Jam sore sebelum Isya masuk tetap hari itu (jamak taqdim).
  */
 export function resolvePrayerAt(prayer: Prayer, clockAt: number, times: DayTimes): number {
-  if (prayer === 'isya' && clockAt < times.isya) return clockAt + DAY_MS;
+  if (prayer === 'isya' && clockAt < times.isya && clockAt < times.dzuhur) return clockAt + DAY_MS;
   return clockAt;
+}
+
+/**
+ * Cek jam catatan shalat. Sebelum waktunya masuk (mis. jamak taqdim) boleh, asal alasannya
+ * ditulis di catatan. Mengembalikan pesan galat, atau null bila boleh disimpan.
+ */
+export function prayerTimeError(prayer: Prayer, at: number, times: DayTimes, note: string, now: number): string | null {
+  if (at > now) return 'Jam itu belum terjadi.';
+  if (at < times[prayer] - 60_000 && !note.trim()) {
+    return `Jam sebelum waktu ${PRAYER_LABEL[prayer]} masuk (${hmOf(times[prayer])}). Bila dijamak atau ada alasan lain, tulis di catatan.`;
+  }
+  return null;
 }

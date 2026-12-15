@@ -1,5 +1,5 @@
 import { atTime, hm } from './days';
-import { buildPrayerSchedule, currentPrayer, hasBadiyah, prayerPlaceLabel, prayerTimes, resolvePrayerAt } from './prayer';
+import { buildPrayerSchedule, currentPrayer, hasBadiyah, prayerPlaceLabel, prayerTimeError, prayerTimes, resolvePrayerAt } from './prayer';
 
 // Acuan: jadwal Kemenag Bimas Islam untuk KOTA JAKARTA (lewat api.myquran.com, id 1301).
 const JAKARTA = { lat: -6.1667, lng: 106.8167 };
@@ -69,6 +69,9 @@ describe('resolvePrayerAt', () => {
     expect(resolvePrayerAt('isya', atTime('2026-12-10', '00.30'), times)).toBe(atTime('2026-12-11', '00.30'));
     expect(resolvePrayerAt('isya', atTime('2026-12-10', '20.00'), times)).toBe(atTime('2026-12-10', '20.00'));
   });
+  it('Isya jamak taqdim (sore, sebelum Isya masuk) tetap hari itu', () => {
+    expect(resolvePrayerAt('isya', atTime('2026-12-10', '18.20'), times)).toBe(atTime('2026-12-10', '18.20'));
+  });
   it('shalat lain tidak digeser', () => {
     expect(resolvePrayerAt('subuh', atTime('2026-12-10', '04.30'), times)).toBe(atTime('2026-12-10', '04.30'));
   });
@@ -77,5 +80,22 @@ describe('resolvePrayerAt', () => {
 describe('hasBadiyah', () => {
   it("tidak ada ba'diyah untuk Subuh dan Ashar", () => {
     expect(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'].filter((p) => hasBadiyah(p as 'subuh'))).toEqual(['dzuhur', 'maghrib', 'isya']);
+  });
+});
+
+describe('prayerTimeError', () => {
+  const times = prayerTimes(JAKARTA, '2026-12-10');
+  const now = atTime('2026-12-10', '21.00');
+  it('sebelum waktunya ditolak tanpa catatan, boleh dengan alasan (jamak)', () => {
+    const at = atTime('2026-12-10', '12.10');
+    expect(prayerTimeError('ashar', at, times, '', now)).toMatch(/^Jam sebelum waktu Ashar masuk/);
+    expect(prayerTimeError('ashar', at, times, '  ', now)).not.toBeNull();
+    expect(prayerTimeError('ashar', at, times, 'jamak taqdim, safar', now)).toBeNull();
+  });
+  it('jam yang belum terjadi tetap ditolak walau ada catatan', () => {
+    expect(prayerTimeError('isya', atTime('2026-12-10', '22.00'), times, 'jamak', now)).toBe('Jam itu belum terjadi.');
+  });
+  it('dalam waktunya boleh tanpa catatan', () => {
+    expect(prayerTimeError('ashar', atTime('2026-12-10', '15.30'), times, '', now)).toBeNull();
   });
 });

@@ -1,16 +1,19 @@
 import { ChevronLeft, ChevronRight, Lock, Plus } from 'lucide-react-native';
-import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { DayStrip, KindDot } from '@/components/DayStrip';
 import { LogHabitSheet } from '@/components/LogHabitSheet';
 import { PrayerTile } from '@/components/PrayerTile';
+import { SleepTile } from '@/components/SleepTile';
 import { JournalCard } from '@/components/JournalCard';
 import { Button, Chip, IconButton, Screen, Sheet, Text, Tile, useToast } from '@/components/ui';
 import { useLiveSession } from '@/components/MonitorSync';
 import { deleteTimelineItem, useDayData } from '@/db/data';
 import { withLive } from '@/lib/monitor';
 import { addDays, dayKey, formatDay } from '@/lib/days';
+import { PRAYERS, type Prayer } from '@/lib/prayer';
 import { buildTimeline, type TimelineItem } from '@/lib/timeline';
 import { useColors } from '@/theme';
 
@@ -21,6 +24,17 @@ export default function Catatan() {
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState<TimelineItem | null>(null);
+
+  // Dibuka dari notifikasi (self://catatan?day=…&prayer=…&t=…) atau ubin "Kemarin belum tercatat".
+  const params = useLocalSearchParams<{ day?: string; prayer?: string; t?: string }>();
+  const [openPrayer, setOpenPrayer] = useState<{ prayer: Prayer; key: string } | undefined>();
+  useEffect(() => {
+    if (!params.day || !/^\d{4}-\d{2}-\d{2}$/.test(params.day) || params.day > today) return;
+    setDay(params.day);
+    const prayer = PRAYERS.find((p) => p === params.prayer);
+    setOpenPrayer(prayer ? { prayer, key: `${params.day}-${prayer}-${params.t ?? ''}` } : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.day, params.prayer, params.t]);
 
   const data = useDayData(day);
   const live = useLiveSession();
@@ -45,7 +59,8 @@ export default function Catatan() {
         )}
       </View>
 
-      <PrayerTile day={day} />
+      <PrayerTile day={day} openPrayer={openPrayer?.key.startsWith(day) ? openPrayer : undefined} />
+      <SleepTile day={day} wide />
       <JournalCard day={day} />
 
       <Tile wide>

@@ -14,7 +14,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Pengingat jurnal (setelah Isya) dan muhasabah pekanan (Ahad setelah Isya), PRD §5.6–5.7.
+ * Pengingat jurnal (setelah Isya), muhasabah pekanan (Ahad setelah Isya), PRD §5.6–5.7, dan
+ * "Kemarin belum tercatat" (pagi, kind "gap"): isinya dihitung saat berbunyi dari Logged; bila
+ * kemarin sudah lengkap, tidak ada notifikasi.
  * Isi notifikasi umum saja; isi jurnal tidak pernah ditampilkan.
  * Tombol: [Buka] ke layar terkait · [Tunda 1 jam] · [Lewati]
  */
@@ -30,6 +32,7 @@ internal object DailyReminder {
   private fun notifId(kind: String) = when (kind) {
     "muhasabah" -> 4402
     "backup" -> 4403
+    "gap" -> 4404
     else -> 4401
   }
 
@@ -45,6 +48,7 @@ internal object DailyReminder {
       .putExtra("title", item.optString("title"))
       .putExtra("text", item.optString("text"))
       .putExtra("route", item.optString("route"))
+      .putExtra("day", item.optString("day"))
     return PendingIntent.getBroadcast(context, code, i, FLAGS)
   }
 
@@ -72,9 +76,11 @@ internal object DailyReminder {
       .put("title", src.getStringExtra("title"))
       .put("text", src.getStringExtra("text"))
       .put("route", src.getStringExtra("route"))
+      .put("day", src.getStringExtra("day"))
     val code = when (src.getStringExtra("kind")) {
       "muhasabah" -> 107
       "backup" -> 108
+      "gap" -> 109
       else -> 106
     }
     setAlarm(context, System.currentTimeMillis() + 60 * 60_000L, duePi(context, item, code))
@@ -83,6 +89,12 @@ internal object DailyReminder {
   @Suppress("DEPRECATION")
   fun show(context: Context, src: Intent) {
     val kind = src.getStringExtra("kind") ?: "jurnal"
+    val day = src.getStringExtra("day") ?: ""
+    // "Kemarin belum tercatat": hitung saat ini; sudah lengkap = diam.
+    val gap = if (kind == "gap") Logged.gapText(context, day) ?: run {
+      MonitorLog.append(context, "GAP $day lengkap, tanpa pengingat")
+      return
+    } else null
     if (Build.VERSION.SDK_INT >= 26) {
       context.getSystemService(NotificationManager::class.java)
         .createNotificationChannel(NotificationChannel(CH, "Jurnal dan muhasabah", NotificationManager.IMPORTANCE_DEFAULT))
@@ -90,10 +102,11 @@ internal object DailyReminder {
     val base = when (kind) {
       "muhasabah" -> 130
       "backup" -> 140
+      "gap" -> 150
       else -> 120
     }
     // Buka langsung ke layar terkait lewat deep link (scheme "self"), cadangan: buka aplikasi.
-    val route = src.getStringExtra("route") ?: ""
+    val route = (src.getStringExtra("route") ?: "") + if (kind == "gap") "&t=${System.currentTimeMillis()}" else ""
     val open = Intent(Intent.ACTION_VIEW, Uri.parse("self://$route")).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val openPi = PendingIntent.getActivity(context, base, open, FLAGS)
     fun action(act: String, code: Int): PendingIntent {
@@ -102,18 +115,19 @@ internal object DailyReminder {
         .putExtra("kind", kind)
         .putExtra("title", src.getStringExtra("title"))
         .putExtra("text", src.getStringExtra("text"))
-        .putExtra("route", route)
+        .putExtra("route", src.getStringExtra("route"))
+        .putExtra("day", day)
       return PendingIntent.getBroadcast(context, code, i, FLAGS)
     }
     val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CH) else Notification.Builder(context)
     val n = builder
       .setSmallIcon(android.R.drawable.ic_popup_reminder)
       .setContentTitle(src.getStringExtra("title"))
-      .setContentText(src.getStringExtra("text"))
+      .setContentText(gap ?: src.getStringExtra("text"))
       .setAutoCancel(true)
       .setVisibility(Notification.VISIBILITY_PRIVATE)
       .setContentIntent(openPi)
-      .addAction(Notification.Action.Builder(null, if (kind == "jurnal") "Tulis jurnal" else "Buka", openPi).build())
+      .addAction(Notification.Action.Builder(null, when (kind) { "jurnal" -> "Tulis jurnal"; "gap" -> "Isi sekarang"; else -> "Buka" }, openPi).build())
       .addAction(Notification.Action.Builder(null, "Tunda 1 jam", action(ACTION_SNOOZE, base + 1)).build())
       .addAction(Notification.Action.Builder(null, "Lewati", action(ACTION_SKIP, base + 2)).build())
       .build()

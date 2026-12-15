@@ -2,10 +2,13 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { pushLoggedState } from '@/db/gaps';
 import { deletePrayer, upsertPrayer, usePrayerLogs, useTodayPrayerTimes } from '@/db/prayer';
 import type { PrayerLog } from '@/db/schema';
 import { addDays, atTime, dayKey, hm, shortDay } from '@/lib/days';
-import { currentPrayer, hasBadiyah, PRAYER_LABEL, prayerPlaceLabel, PRAYERS, resolvePrayerAt, type DayTimes, type Prayer } from '@/lib/prayer';
+import { currentPrayer, hasBadiyah, PRAYER_LABEL, prayerPlaceLabel, PRAYERS, prayerTimeError, resolvePrayerAt, type DayTimes, type Prayer } from '@/lib/prayer';
+
+import UsageMonitor from '../../modules/usage-monitor';
 import { useColors } from '@/theme';
 
 import { Button, Chip, ChipRow, Sheet, Text, TextArea, TimeField, Tile, useToast } from './ui';
@@ -48,8 +51,8 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
 
   const save = () => {
     const at = resolvePrayerAt(prayer, atTime(day, time), times);
-    if (at < times[prayer] - 60_000) return setError(`Jam sebelum waktu ${PRAYER_LABEL[prayer]} masuk (${hm(times[prayer])}).`);
-    if (at > Date.now()) return setError('Jam itu belum terjadi.');
+    const err = prayerTimeError(prayer, at, times, note, Date.now());
+    if (err) return setError(err);
     upsertPrayer({
       day,
       prayer,
@@ -60,6 +63,9 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
       badiyah: hasBadiyah(prayer) && badiyah,
       note: note.trim() || null,
     });
+    // Notifikasi shalat ini tidak perlu lagi; Kotlin juga tahu supaya tidak bertanya (mis. Ashar yang dijamak).
+    UsageMonitor.cancelPrayerNotification(prayer);
+    pushLoggedState();
     toast(`${PRAYER_LABEL[prayer]} ${time} tersimpan.`);
     onClose();
   };
@@ -84,7 +90,17 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
         <Chip label="Qabliyah" selected={qabliyah} onPress={() => setQabliyah(!qabliyah)} />
         {hasBadiyah(prayer) ? <Chip label="Ba'diyah" selected={badiyah} onPress={() => setBadiyah(!badiyah)} /> : null}
       </ChipRow>
-      <TextArea label="Catatan" value={note} onChangeText={setNote} placeholder="Boleh dikosongkan" minLines={2} maxLength={500} />
+      <TextArea
+        label="Catatan"
+        value={note}
+        onChangeText={(v) => {
+          setNote(v);
+          setError(null);
+        }}
+        placeholder="Wajib bila sebelum waktunya, mis. jamak taqdim"
+        minLines={2}
+        maxLength={500}
+      />
       {error ? (
         <Text tone="warn" weight="semibold" accessibilityLiveRegion="polite">
           {error}
@@ -97,6 +113,7 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
           kind="ghost"
           onPress={() => {
             deletePrayer(log.id);
+            pushLoggedState();
             toast(`Catatan ${PRAYER_LABEL[prayer]} dihapus.`);
             onClose();
           }}
@@ -110,7 +127,7 @@ function PrayerSheet({ prayer, day, times, log, onClose }: { prayer: Prayer | nu
  * Ubin shalat lima waktu untuk satu hari (bawaan: hari ini). Ketuk waktu yang sudah masuk untuk
  * mencatat atau mengubah. Di Beranda, Isya semalam yang belum dicatat ditawarkan sampai Subuh.
  */
-export function PrayerTile({ day: dayProp }: { day?: string }) {
+export function PrayerTile({ day: dayProp, openPrayer }: { day?: string; openPrayer?: { prayer: Prayer; key: string } }) {
   const c = useColors();
   const today = dayKey();
   const day = dayProp ?? today;
@@ -122,6 +139,12 @@ export function PrayerTile({ day: dayProp }: { day?: string }) {
   const yLogs = usePrayerLogs(yesterday);
   const [open, setOpen] = useState<{ prayer: Prayer; day: string } | null>(null);
   const now = Date.now();
+
+  // Dibuka dari notifikasi shalat atau ubin "Kemarin belum tercatat".
+  useEffect(() => {
+    if (openPrayer) setOpen({ prayer: openPrayer.prayer, day });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openPrayer?.key]);
 
   const kicker = (
     <View className="flex-row items-center gap-1.5">
@@ -189,11 +212,11 @@ export function PrayerTile({ day: dayProp }: { day?: string }) {
           const passed = times[p] <= now;
           const due = p === cur && !log;
           const state = log ? placeLabel(log) : passed ? (isToday ? 'belum dicatat' : 'tidak tercatat') : 'nanti';
+          // Waktu yang belum masuk tetap bisa diketuk untuk jamak taqdim (alasan wajib di catatan).
           return (
             <Pressable
               key={p}
-              onPress={() => (passed ? setOpen({ prayer: p, day }) : undefined)}
-              disabled={!passed}
+              onPress={() => setOpen({ prayer: p, day })}
               accessibilityRole="button"
               accessibilityLabel={`${PRAYER_LABEL[p]} ${hm(times[p])}, ${state}`}
               android_ripple={{ color: c.line }}
@@ -214,7 +237,7 @@ export function PrayerTile({ day: dayProp }: { day?: string }) {
         })}
       </View>
       <Text variant="small">
-        {isToday ? 'Biasanya dicatat dari notifikasi. Ketuk waktu yang sudah masuk untuk mencatat manual.' : 'Ketuk untuk mencatat atau mengubah.'}
+        {isToday ? 'Biasanya dicatat dari notifikasi. Ketuk untuk mencatat manual; sebelum waktunya (jamak) perlu catatan alasan.' : 'Ketuk untuk mencatat atau mengubah.'}
       </Text>
       {open && sheetTimes ? (
         <PrayerSheet

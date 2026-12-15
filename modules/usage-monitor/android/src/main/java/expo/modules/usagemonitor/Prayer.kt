@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
@@ -113,17 +114,33 @@ internal object PrayerAlarm {
     return PendingIntent.getBroadcast(context, code, i, FLAGS)
   }
 
-  /** Langkah 1: waktu shalat masuk. */
+  /** Ketuk notifikasi = buka sheet shalat itu di Catatan (deep link, scheme "self") untuk diubah. */
+  private fun openPi(context: Context, src: Intent): PendingIntent {
+    val day = src.getStringExtra("day") ?: ""
+    val prayer = src.getStringExtra("prayer") ?: ""
+    val uri = Uri.parse("self://catatan?day=$day&prayer=$prayer&t=${System.currentTimeMillis()}")
+    val open = Intent(Intent.ACTION_VIEW, uri).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return PendingIntent.getActivity(context, 400 + idx(prayer), open, FLAGS)
+  }
+
+  /** Langkah 1: waktu shalat masuk. Dilewati bila shalat itu sudah dicatat (mis. dijamak taqdim). */
   @Suppress("DEPRECATION")
   fun showDue(context: Context, src: Intent) {
     ensureChannel(context)
     val prayer = src.getStringExtra("prayer") ?: return
+    val day = src.getStringExtra("day") ?: ""
+    if (Logged.hasPrayer(context, day, prayer)) {
+      MonitorLog.append(context, "PRAYER $prayer sudah dicatat, notifikasi dilewati")
+      return
+    }
     val label = src.getStringExtra("label") ?: prayer
     val base = 200 + idx(prayer) * 10
     val n = builder(context)
       .setSmallIcon(android.R.drawable.ic_popup_reminder)
       .setContentTitle("$label · ${clock(src.getLongExtra("at", 0L))}")
       .setContentText("Sudah shalat?")
+      .setContentIntent(openPi(context, src))
+      .setAutoCancel(true)
       .addAction(Notification.Action.Builder(null, "Sudah shalat", action(context, ACTION_DONE, base, src)).build())
       .addAction(Notification.Action.Builder(null, "Ingatkan 15 mnt", action(context, ACTION_SNOOZE, base + 1, src)).build())
       .build()
@@ -147,6 +164,7 @@ internal object PrayerAlarm {
       .setSmallIcon(android.R.drawable.ic_popup_reminder)
       .setContentTitle("$label dicatat ${clock(doneAt)}")
       .setContentText("Di mana dan bagaimana?")
+      .setContentIntent(openPi(context, src))
       .setAutoCancel(true)
       .addAction(Notification.Action.Builder(null, "Masjid · jamaah", opt(base + 2, "masjid", true)).build())
       .addAction(Notification.Action.Builder(null, "Masjid · sendiri", opt(base + 3, "masjid", false)).build())
@@ -171,6 +189,7 @@ internal object PrayerAlarm {
       .setSmallIcon(android.R.drawable.ic_popup_reminder)
       .setContentTitle("$label dicatat ${clock(doneAt)} · bukan di masjid")
       .setContentText("Berjamaah atau sendiri?")
+      .setContentIntent(openPi(context, src))
       .setAutoCancel(true)
       .addAction(Notification.Action.Builder(null, "Berjamaah", opt(base + 5, true)).build())
       .addAction(Notification.Action.Builder(null, "Sendiri", opt(base + 6, false)).build())
@@ -197,6 +216,7 @@ class PrayerReceiver : BroadcastReceiver() {
       PrayerAlarm.ACTION_DONE -> {
         val now = System.currentTimeMillis()
         EventQueue.append(context, JSONObject().put("type", "prayer").put("day", day).put("prayer", prayer).put("at", now))
+        Logged.addPrayer(context, day, prayer)
         MonitorLog.append(context, "PRAYER sudah $prayer ${hm(now)}")
         PrayerAlarm.showPlace(context, intent, now)
       }

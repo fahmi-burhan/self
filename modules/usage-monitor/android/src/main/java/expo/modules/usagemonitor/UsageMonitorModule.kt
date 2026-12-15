@@ -68,6 +68,10 @@ class UsageMonitorModule : Module() {
 
     Function("canScheduleExactAlarms") { PrayerAlarm.canExact(context) }
 
+    Function("cancelPrayerNotification") { prayer: String -> PrayerAlarm.cancel(context, prayer) }
+
+    Function("setLoggedState") { json: String -> Logged.setFromApp(context, json) }
+
     /** Pengingat puasa sunnah (JSON array {day, at, reason}). */
     Function("setReminders") { json: String, enabled: Boolean -> Reminder.setList(context, json, enabled) }
 

@@ -3,6 +3,7 @@ import { Lock, Plus, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { GapTile } from '@/components/GapTile';
 import { LogHabitSheet } from '@/components/LogHabitSheet';
 import { PrayerTile } from '@/components/PrayerTile';
 import { SetupCheck } from '@/components/SetupCheck';
@@ -101,6 +102,7 @@ export default function Beranda() {
       right={<IconButton icon={Settings} label="Aturan" onPress={() => router.push('/aturan')} />}>
       <MonitorBanner />
       <SetupCheck />
+      <GapTile />
 
       <Tile wide tone="soft" onPress={() => router.navigate('/muhasabah')} accessibilityLabel="Niat pekan ini, buka muhasabah">
         <Text variant="kicker">Niat pekan ini</Text>
