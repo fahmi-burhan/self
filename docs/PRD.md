@@ -397,3 +397,4 @@ Untuk rekap berita (§5.13), dijawab sebelum milestone-nya dimulai:
 | 2026-12-13 | Tambah **Rekap berita harian** (§5.13): server di VPS mengambil RSS, AI memilih 5–10 berita dan menulis rekapnya, termasuk 1–2 slot di luar kebiasaan. Penilaian 3 pilihan (Penting · Biasa · Tidak perlu), bukan bintang 1–5, agar muat di tombol notifikasi |
 | 2026-12-13 | Pengecualian prinsip local-first: sebelum Fase 4, satu-satunya data yang keluar HP adalah penilaian rekap berita ke VPS pribadi |
 | 2026-12-13 | Urutan: M4 → M5 (shalat) → M5a Lokasi & tempat → M5b Rekap berita → M6–M8. M5 didahulukan dari lokasi karena saran masjid memakai notifikasi shalat |
+| 2026-12-15 | Server tetap di folder `server/` di repo ini, bukan repo terpisah: kontrak API (zod) dipakai bersama aplikasi dan server. VPS meng-clone repo dengan deploy key read-only; rahasia hanya di `server/.env` di VPS. Dipisah nanti bila Fase 4 menjadikannya produk multi-user atau visibilitas repo perlu dibedakan |

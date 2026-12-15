@@ -188,12 +188,15 @@ Langkah:
 **Sebelum mulai:** jawab pertanyaan terbuka PRD §14 (topik, sumber RSS, jam kirim, subdomain).
 
 Langkah server (folder `server/`, Node + Express 5 + better-sqlite3 + zod):
-1. Kerangka server + tabel `source`, `article`, `digest`, `digest_item`, `feedback`, `preference_profile`.
+1. Kerangka server di folder `server/` **di repo ini** (bukan repo terpisah), dengan `package.json` dan `node_modules` sendiri. Keluarkan `server/` dari Metro (`metro.config.js`), `tsconfig` aplikasi, dan jest supaya kode Express tidak ikut terbaca saat build APK. Lalu buat tabel `source`, `article`, `digest`, `digest_item`, `feedback`, `preference_profile`.
 2. Pengambil RSS + penggabungan berita yang sama. **Tes dulu** dengan fixture RSS.
 3. Pemanggil Claude API: penilaian penting/tidak memakai profil selera, lalu penulisan rekap 2–3 kalimat. Cek dokumentasi model dan harga terbaru dulu; hitung perkiraan biaya per hari.
 4. Pembaruan **profil selera** dari penilaian (ringkasan topik/sumber yang disukai dan tidak, plus contoh terbaru).
 5. API: `GET /digest/:tanggal`, `POST /feedback`; token akses pribadi; validasi zod.
-6. Pasang di VPS di belakang Caddy (HTTPS) dengan pm2, plus cron harian. Kunci API, token, dan alamat server hanya di VPS dan di konfigurasi lokal di luar repo.
+6. Pasang di VPS di belakang Caddy (HTTPS) dengan pm2, plus cron harian:
+   - VPS meng-*clone* repo ini sekali memakai **deploy key** read-only (kunci SSH yang hanya boleh membaca repo ini), lalu menjalankan `server/` saja.
+   - Rahasia (kunci Claude API, token akses, path database) ada di `server/.env` hanya di VPS, dan di-ignore git. Alamat server di sisi aplikasi disimpan di konfigurasi lokal di luar repo.
+   - Skrip `deploy`: `git pull` → `npm ci` di `server/` → `pm2 restart`.
 
 Langkah aplikasi:
 7. Tabel `news_digest`, `news_item`, `news_feedback` (dengan antrean kirim), lalu migration.
