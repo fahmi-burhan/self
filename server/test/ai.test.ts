@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { acceptSelection, MAX_ITEMS, renderCandidates, selectFallback } from '../src/ai.ts';
+import { acceptSelection, extractJson, MAX_ITEMS, renderCandidates, selectFallback } from '../src/ai.ts';
 import { clusterArticles, type Article } from '../src/cluster.ts';
 
 const arts: Article[] = Array.from({ length: 14 }, (_, i) => ({
@@ -44,4 +44,10 @@ test('selectFallback: 8 berita dengan jatah kategori', () => {
   assert.equal(out.length, 8);
   assert.equal(out.filter((s) => s.cluster.category === 'viral').length, 1);
   assert.equal(out.filter((s) => s.cluster.category === 'internasional').length, 3);
+});
+
+test('extractJson menerima blok kode dan teks di sekitar, menolak yang rusak', () => {
+  assert.deepEqual(extractJson('Berikut:\n```json\n{"items":[]}\n```'), { items: [] });
+  assert.equal(extractJson('tidak ada json'), null);
+  assert.equal(extractJson('{"items": [}'), null);
 });

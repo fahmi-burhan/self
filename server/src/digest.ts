@@ -33,11 +33,11 @@ export async function collect(db: DB, log: Log, sources: Source[] = SOURCES, fet
   return added;
 }
 
-/** Artikel 36 jam terakhir yang belum pernah masuk rekap. */
-export function freshArticles(db: DB, now = Date.now()): Article[] {
+/** Artikel 36 jam terakhir yang belum pernah masuk rekap hari lain (rekap ulang hari yang sama boleh memakainya lagi). */
+export function freshArticles(db: DB, now = Date.now(), day = ''): Article[] {
   const since = now - 36 * 3600_000;
   const used = new Set<number>();
-  for (const row of db.prepare(`SELECT article_ids FROM digest_item WHERE day >= date(?, 'unixepoch', '-4 days')`).all(Math.floor(now / 1000)) as { article_ids: string }[]) {
+  for (const row of db.prepare(`SELECT article_ids FROM digest_item WHERE day >= date(?, 'unixepoch', '-4 days') AND day <> ?`).all(Math.floor(now / 1000), day) as { article_ids: string }[]) {
     for (const id of JSON.parse(row.article_ids) as number[]) used.add(id);
   }
   const rows = db
@@ -80,7 +80,7 @@ export async function buildDigest(db: DB, config: Config, day: string, log: Log,
   const now = deps.now ?? Date.now();
   const added = await (deps.collectFn ?? collect)(db, log);
   log(`rekap ${day}: ${added} artikel baru`);
-  const clusters = clusterArticles(freshArticles(db, now));
+  const clusters = clusterArticles(freshArticles(db, now, day));
   const candidates = pickCandidates(clusters, config.maxCandidates);
   if (candidates.length === 0) throw new Error('Tidak ada kandidat berita (semua sumber gagal?).');
 
@@ -90,7 +90,7 @@ export async function buildDigest(db: DB, config: Config, day: string, log: Log,
   const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
   try {
     if (!hasKey && !deps.select) throw new Error('ANTHROPIC_API_KEY belum diisi');
-    const r = await (deps.select ?? selectWithClaude)(candidates, profile, config.model);
+    const r = await (deps.select ?? selectWithClaude)(candidates, profile, config.model, { baseURL: config.aiBaseUrl || undefined });
     selected = r.items;
     meta = { ai: true, model: r.model, inputTokens: r.inputTokens, outputTokens: r.outputTokens };
     log(`rekap ${day}: AI memilih ${selected.length} dari ${candidates.length} kandidat (${r.inputTokens} token masuk, ${r.outputTokens} keluar)`);

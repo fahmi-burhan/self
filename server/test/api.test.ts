@@ -11,7 +11,7 @@ import { buildProfile, readFeedback } from '../src/profile.ts';
 import type { Source } from '../src/sources.ts';
 
 const TOKEN = 't'.repeat(32);
-const config: Config = { port: 0, dbPath: ':memory:', apiToken: TOKEN, model: 'claude-haiku-5-5', maxCandidates: 50 };
+const config: Config = { port: 0, dbPath: ':memory:', apiToken: TOKEN, model: 'claude-haiku-5-5', aiBaseUrl: '', maxCandidates: 50 };
 const db = openDb(':memory:');
 const NOW = Date.parse('2026-12-15T00:00:00Z');
 let base = '';
@@ -113,4 +113,10 @@ test('rekap kedua tidak memakai artikel yang sudah pernah masuk rekap', async ()
   assert.equal(d.ai, false);
   const used = new Set((await (await fetch(`${base}/digest/2026-12-15`, { headers: auth })).json()).items.map((i: { url: string }) => i.url));
   assert.ok(d.items.every((i) => !used.has(i.url)));
+});
+
+test('rekap ulang hari yang sama boleh memakai artikel rekap lamanya', async () => {
+  const before = (await (await fetch(`${base}/digest/2026-12-16`, { headers: auth })).json()).items.length;
+  const d = await buildDigest(db, config, '2026-12-16', () => {}, { now: NOW + 3600_000, collectFn: async () => 0, select: async () => { throw new Error('x'); } });
+  assert.equal(d.items.length, before);
 });

@@ -25,8 +25,13 @@ export type Config = {
   dbPath: string;
   /** token akses pribadi yang dikirim aplikasi (Authorization: Bearer …) */
   apiToken: string;
-  /** model Claude untuk memilih dan merekap berita */
+  /** model untuk memilih dan merekap berita (ID persis dari penyedia) */
   model: string;
+  /**
+   * Alamat API lain yang kompatibel dengan format Anthropic (mis. penjual kembali). Kosong = API Anthropic resmi.
+   * Bila diisi, jawaban diminta sebagai JSON lewat prompt (structured outputs belum tentu didukung).
+   */
+  aiBaseUrl: string;
   /** jumlah kandidat maksimal yang dikirim ke AI per hari */
   maxCandidates: number;
 };
@@ -38,7 +43,8 @@ export function readConfig(env = process.env): Config {
     port: Number(env.PORT ?? 3360),
     dbPath: env.SELF_DB_PATH ?? './data/self.db',
     apiToken,
-    model: env.SELF_NEWS_MODEL ?? 'claude-haiku-5-5',
+    model: env.SELF_NEWS_MODEL || 'claude-haiku-5-5',
+    aiBaseUrl: env.SELF_AI_BASE_URL ?? '',
     maxCandidates: Number(env.SELF_NEWS_MAX_CANDIDATES ?? 160),
   };
 }

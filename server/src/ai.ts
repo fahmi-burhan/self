@@ -83,27 +83,66 @@ export function acceptSelection(raw: z.infer<typeof OutputSchema>, clusters: Clu
   return out;
 }
 
-export async function selectWithClaude(clusters: Cluster[], profile: string, model: string, client = new Anthropic()): Promise<SelectResult> {
+/** Ambil objek JSON dari teks jawaban (boleh terbungkus blok kode atau ada teks di sekitarnya). */
+export function extractJson(text: string): unknown {
+  const t = text.replace(/```(?:json)?/gi, '');
+  const start = t.indexOf('{');
+  const end = t.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(t.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+const JSON_INSTRUCTION = `
+
+Jawab HANYA dengan satu objek JSON valid, tanpa teks lain dan tanpa blok kode, dengan bentuk:
+{"items":[{"candidate_id":<angka>,"title":"<judul>","summary":"<ringkasan>","outside":<true|false>}]}`;
+
+export type SelectOptions = { baseURL?: string; client?: Anthropic };
+
+export async function selectWithClaude(clusters: Cluster[], profile: string, model: string, opts: SelectOptions = {}): Promise<SelectResult> {
+  const client = opts.client ?? new Anthropic(opts.baseURL ? { baseURL: opts.baseURL } : {});
   const user = [
     profile ? `Profil selera pembaca:\n${profile}` : 'Profil selera pembaca: belum ada penilaian.',
     `Kandidat berita (${clusters.length}):\n${renderCandidates(clusters)}`,
   ].join('\n\n');
 
-  const response = await client.messages.parse({
-    model,
-    max_tokens: 16000,
-    system: SYSTEM_PROMPT,
-    output_config: { effort: 'medium', format: zodOutputFormat(OutputSchema) },
-    messages: [{ role: 'user', content: user }],
-  });
+  let raw: z.infer<typeof OutputSchema>;
+  let response: Anthropic.Message;
+  if (!opts.baseURL) {
+    // API Anthropic resmi: structured outputs menjamin bentuk JSON.
+    const r = await client.messages.parse({
+      model,
+      max_tokens: 16000,
+      system: SYSTEM_PROMPT,
+      output_config: { effort: 'medium', format: zodOutputFormat(OutputSchema) },
+      messages: [{ role: 'user', content: user }],
+    });
+    checkStop(r.stop_reason);
+    if (!r.parsed_output) throw new Error('Jawaban model tidak sesuai skema.');
+    raw = r.parsed_output;
+    response = r;
+  } else {
+    // Penyedia lain: JSON diminta lewat prompt, lalu divalidasi zod.
+    response = await client.messages.create({ model, max_tokens: 16000, system: SYSTEM_PROMPT + JSON_INSTRUCTION, messages: [{ role: 'user', content: user }] });
+    checkStop(response.stop_reason);
+    const text = response.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    const parsed = OutputSchema.safeParse(extractJson(text));
+    if (!parsed.success) throw new Error('Jawaban model bukan JSON yang sesuai skema.');
+    raw = parsed.data;
+  }
 
-  if (response.stop_reason === 'refusal') throw new Error('Model menolak permintaan rekap.');
-  if (response.stop_reason === 'max_tokens') throw new Error('Jawaban model terpotong (max_tokens).');
-  if (!response.parsed_output) throw new Error('Jawaban model tidak sesuai skema.');
-
-  const items = acceptSelection(response.parsed_output, clusters);
+  const items = acceptSelection(raw, clusters);
   if (items.length < 3) throw new Error(`Model hanya memilih ${items.length} berita yang sah.`);
   return { items, model: response.model, inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens };
+}
+
+function checkStop(reason: string | null) {
+  if (reason === 'refusal') throw new Error('Model menolak permintaan rekap.');
+  if (reason === 'max_tokens') throw new Error('Jawaban model terpotong (max_tokens).');
 }
 
 /** Cadangan tanpa AI (kunci belum diisi atau API gagal): berita yang dimuat sumber terbanyak, cuplikan RSS apa adanya. */
