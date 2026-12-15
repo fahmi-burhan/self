@@ -70,10 +70,23 @@ class MonitorService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val n = Notifs.status(this, "Memulai…")
-    if (Build.VERSION.SDK_INT >= 34) {
-      startForeground(Notifs.STATUS_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-    } else {
-      startForeground(Notifs.STATUS_ID, n)
+    // Tipe `location` ditambahkan hanya bila fitur Lokasi & tempat nyala dan izinnya lengkap (PRD §5.12).
+    val withLocation = LocationTracker.shouldRun(this)
+    try {
+      if (Build.VERSION.SDK_INT >= 34) {
+        val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+          (if (withLocation) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+        startForeground(Notifs.STATUS_ID, n, type)
+      } else {
+        startForeground(Notifs.STATUS_ID, n)
+      }
+      LocationTracker.sync(this)
+    } catch (e: SecurityException) {
+      // Izin lokasi dicabut di tengah jalan: tetap jalan sebagai pemantau saja.
+      MonitorLog.append(this, "ERROR fgs-lokasi ${e.javaClass.simpleName}")
+      LocationTracker.stop(this)
+      if (Build.VERSION.SDK_INT >= 34) startForeground(Notifs.STATUS_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+      else startForeground(Notifs.STATUS_ID, n)
     }
     if (!running) {
       running = true
@@ -86,6 +99,7 @@ class MonitorService : Service() {
 
   override fun onDestroy() {
     handler.removeCallbacks(loop)
+    LocationTracker.stop(this)
     running = false
     MonitorLog.append(this, "SERVICE_STOP")
     super.onDestroy()
@@ -203,6 +217,7 @@ class MonitorService : Service() {
         }
         UsageEvents.Event.SCREEN_INTERACTIVE -> {
           screen(e.timeStamp, true)
+          LocationTracker.onScreenOn(this, e.timeStamp)
           MonitorLog.append(this, "SCREEN nyala ${hm(e.timeStamp)}")
         }
         UsageEvents.Event.KEYGUARD_SHOWN -> pauseSession(e.timeStamp)

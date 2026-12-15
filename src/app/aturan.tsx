@@ -1,6 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
-import { Activity, ChevronLeft, ChevronRight, Fingerprint, ListChecks, Minus, Plus } from 'lucide-react-native';
+import { Activity, ChevronLeft, ChevronRight, Fingerprint, ListChecks, MapPin, Minus, Plus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, Pressable, Switch, View } from 'react-native';
 
@@ -98,6 +98,8 @@ export default function Aturan() {
   const prayerNotif = useSetting('prayerNotif', true);
   const correction = useSetting('prayerCorrection', 0);
   const [locating, setLocating] = useState(false);
+  // dibaca ulang tiap render (murah; berubah setelah kembali dari layar Lokasi & tempat)
+  const locationOn = UsageMonitor.getLocationStatus().enabled;
   const hijriCorrection = useSetting('hijriCorrection', 0);
   const fastReminder = useSetting('fastReminder', true);
   const journalReminder = useSetting('journalReminder', true);
@@ -290,6 +292,7 @@ export default function Aturan() {
           <Chip label={locating ? 'Mengambil…' : place ? 'Perbarui' : 'Ambil lokasi'} onPress={locating ? undefined : updatePlace} />
         </View>
         <Text variant="small">Lokasi kasar (±1 km), hanya disimpan di HP. Diperbarui otomatis saat pindah lebih dari 20 km.</Text>
+        <Row icon={MapPin} label="Lokasi & tempat" value={locationOn ? 'Nyala' : 'Mati'} onPress={() => router.push('/tempat')} />
         <View className="min-h-[52px] flex-row items-center gap-3">
           <View className="flex-1">
             <Text>Notifikasi waktu shalat</Text>

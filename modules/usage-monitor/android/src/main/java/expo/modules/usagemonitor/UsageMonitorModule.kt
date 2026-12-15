@@ -119,6 +119,34 @@ class UsageMonitorModule : Module() {
     }
 
     /**
+     * Lokasi & tempat (PRD §5.12). Nyala/mati; service pemantau dimulai ulang agar tipe `location`
+     * ditambahkan atau dilepas. Izin diminta dari JS (PermissionsAndroid).
+     */
+    Function("setLocationEnabled") { on: Boolean ->
+      LocationTracker.setEnabled(context, on)
+      if (Prefs(context).enabled) MonitorService.start(context, if (on) "lokasi-nyala" else "lokasi-mati")
+    }
+
+    Function("getLocationStatus") {
+      mapOf(
+        "enabled" to LocationTracker.isEnabled(context),
+        "fine" to LocationTracker.hasFine(context),
+        "background" to LocationTracker.hasBackground(context),
+        "tracking" to LocationTracker.running,
+      )
+    }
+
+    /** Tempat yang ditandai (JSON array {kind, lat, lng, radius}) untuk saran masjid di notifikasi shalat. */
+    Function("setPlaces") { json: String -> LocationTracker.setPlaces(context, json) }
+
+    /** Lokasi akurat sekarang untuk "Tandai tempat ini"; null bila izin belum ada atau gagal. */
+    AsyncFunction("getPreciseLocation") { promise: Promise ->
+      LocationTracker.fixNow(context) { loc ->
+        promise.resolve(loc?.let { mapOf("lat" to it.latitude, "lng" to it.longitude, "acc" to (if (it.hasAccuracy()) it.accuracy.toDouble() else 100.0), "time" to it.time.toDouble()) })
+      }
+    }
+
+    /**
      * Sembunyikan pratinjau aplikasi di daftar recent apps (Android 13+) saat kunci aktif (PRD §5.10).
      * Tidak memblokir tangkapan layar, beda dengan FLAG_SECURE.
      */

@@ -23,6 +23,7 @@ export type ParsedScreen = { at: number; on: boolean };
 export type ParsedSleep = { startAt: number; endAt: number; kind: 'malam' | 'pagi'; source: 'terkonfirmasi' };
 export type ParsedFast = { day: string; choice: 'niat' | 'tidak' };
 export type ParsedNotif = { packageName: string; postedAt: number; title: string; body: string };
+export type ParsedLoc = { at: number; lat: number; lng: number; acc: number };
 
 /** Aplikasi keuangan yang boleh direkam (sama dengan WHITELIST di NotifReader.kt). */
 export const BANK_APPS: Record<string, string> = {
@@ -44,6 +45,7 @@ export function parseMonitorEvents(lines: string[]) {
   const sleeps: ParsedSleep[] = [];
   const fasts: ParsedFast[] = [];
   const notifs: ParsedNotif[] = [];
+  const locs: ParsedLoc[] = [];
   let invalid = 0;
 
   for (const line of lines) {
@@ -84,11 +86,13 @@ export function parseMonitorEvents(lines: string[]) {
       fasts.push({ day: e.day, choice: e.choice });
     } else if (e.type === 'notif' && typeof e.pkg === 'string' && e.pkg in BANK_APPS && isNum(e.at)) {
       notifs.push({ packageName: e.pkg, postedAt: e.at, title: typeof e.title === 'string' ? e.title : '', body: typeof e.body === 'string' ? e.body : '' });
+    } else if (e.type === 'loc' && isNum(e.at) && isNum(e.lat) && isNum(e.lng) && isNum(e.acc) && Math.abs(e.lat) <= 90 && Math.abs(e.lng) <= 180) {
+      locs.push({ at: e.at, lat: e.lat, lng: e.lng, acc: e.acc });
     } else {
       invalid++;
     }
   }
-  return { sessions, intents, gaps, prayers, screens, sleeps, fasts, notifs, invalid };
+  return { sessions, intents, gaps, prayers, screens, sleeps, fasts, notifs, locs, invalid };
 }
 
 type SessionLike = { label: string; startAt: number; endAt: number; intent: string | null };

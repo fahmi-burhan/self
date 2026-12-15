@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { DayStrip, KindDot } from '@/components/DayStrip';
 import { LogHabitSheet } from '@/components/LogHabitSheet';
+import { PlacesDayCard } from '@/components/PlacesDayCard';
 import { PrayerTile } from '@/components/PrayerTile';
 import { SleepTile } from '@/components/SleepTile';
 import { JournalCard } from '@/components/JournalCard';
@@ -67,6 +68,8 @@ export default function Catatan() {
         <Text variant="kicker">Garis hari</Text>
         <DayStrip day={day} items={items} now={isToday ? Date.now() : undefined} />
       </Tile>
+
+      <PlacesDayCard day={day} isToday={isToday} />
 
       <Tile wide>
         <View className="flex-row items-center justify-between">

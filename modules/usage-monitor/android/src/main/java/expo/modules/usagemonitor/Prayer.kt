@@ -31,6 +31,12 @@ internal object PrayerAlarm {
   const val ACTION_PLACE = "expo.modules.usagemonitor.PRAYER_PLACE"
   const val ACTION_SNOOZE = "expo.modules.usagemonitor.PRAYER_SNOOZE"
   const val ACTION_NOT_MOSQUE = "expo.modules.usagemonitor.PRAYER_NOT_MOSQUE"
+  /** Satu ketukan saat lokasi menunjukkan kamu di masjid: sudah shalat + masjid + jamaah (PRD §5.12). */
+  const val ACTION_MOSQUE_QUICK = "expo.modules.usagemonitor.PRAYER_MOSQUE_QUICK"
+  /** Saran masjid hanya dalam jendela ini setelah waktu shalat masuk. */
+  private const val MOSQUE_WINDOW_MS = 90 * 60_000L
+  /** Titik lokasi terakhir dianggap masih berlaku selama ini (filter jarak: diam = tidak ada titik baru). */
+  private const val MOSQUE_FRESH_MS = 60 * 60_000L
   private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
   private val ORDER = listOf("subuh", "dzuhur", "ashar", "maghrib", "isya")
 
@@ -118,28 +124,72 @@ internal object PrayerAlarm {
     return PendingIntent.getActivity(context, 400 + idx(prayer), open, FLAGS)
   }
 
-  /** Langkah 1: waktu shalat masuk. Dilewati bila shalat itu sudah dicatat (mis. dijamak taqdim). */
+  /**
+   * Langkah 1: waktu shalat masuk. Dilewati bila shalat itu sudah dicatat (mis. dijamak taqdim).
+   * Bila lokasi menunjukkan kamu di masjid yang ditandai, ada tombol satu ketukan "Masjid · jamaah".
+   * Teks notifikasi hanya menyebut "di masjid", tanpa nama tempat (privasi, PRD §5.12).
+   */
   @Suppress("DEPRECATION")
-  fun showDue(context: Context, src: Intent) {
+  fun showDue(context: Context, src: Intent, atMosque: Boolean = LocationTracker.recentlyAtMosque(context, MOSQUE_FRESH_MS)) {
     ensureChannel(context)
     val prayer = src.getStringExtra("prayer") ?: return
     val day = src.getStringExtra("day") ?: ""
     if (Logged.hasPrayer(context, day, prayer)) {
       MonitorLog.append(context, "PRAYER $prayer sudah dicatat, notifikasi dilewati")
+      clearPending(context)
       return
     }
+    savePending(context, src, atMosque)
     val label = src.getStringExtra("label") ?: prayer
     val base = 200 + idx(prayer) * 10
-    val n = builder(context)
+    val b = builder(context)
       .setSmallIcon(android.R.drawable.ic_popup_reminder)
       .setContentTitle("$label · ${clock(src.getLongExtra("at", 0L))}")
-      .setContentText("Sudah shalat?")
+      .setContentText(if (atMosque) "Sudah shalat? Kamu terdeteksi di masjid." else "Sudah shalat?")
       .setContentIntent(openPi(context, src))
       .setAutoCancel(true)
+    if (atMosque) {
+      b.addAction(Notification.Action.Builder(null, "Masjid · jamaah", action(context, ACTION_MOSQUE_QUICK, base + 7, src)).build())
+    }
+    val n = b
       .addAction(Notification.Action.Builder(null, "Sudah shalat", action(context, ACTION_DONE, base, src)).build())
       .addAction(Notification.Action.Builder(null, "Ingatkan 15 mnt", action(context, ACTION_SNOOZE, base + 1, src)).build())
       .build()
     context.getSystemService(NotificationManager::class.java).notify(notifId(prayer), n)
+  }
+
+  private fun savePending(context: Context, src: Intent, atMosque: Boolean) {
+    val o = JSONObject()
+      .put("day", src.getStringExtra("day"))
+      .put("prayer", src.getStringExtra("prayer"))
+      .put("label", src.getStringExtra("label"))
+      .put("at", src.getLongExtra("at", 0L))
+      .put("mosque", atMosque)
+    prefs(context).edit().putString("pending", o.toString()).apply()
+  }
+
+  private fun clearPending(context: Context) {
+    prefs(context).edit().remove("pending").apply()
+  }
+
+  /**
+   * Titik lokasi baru: bila notifikasi waktu shalat masih menunggu jawaban dan kamu kini di masjid,
+   * perbarui notifikasinya dengan tombol satu ketukan (sekali per waktu shalat).
+   */
+  fun onLocation(context: Context, atMosque: Boolean) {
+    if (!atMosque) return
+    val raw = prefs(context).getString("pending", null) ?: return
+    val o = try { JSONObject(raw) } catch (e: Exception) { return }
+    if (o.optBoolean("mosque")) return
+    val at = o.optLong("at")
+    if (System.currentTimeMillis() - at > MOSQUE_WINDOW_MS) return clearPending(context)
+    val src = Intent()
+      .putExtra("day", o.optString("day"))
+      .putExtra("prayer", o.optString("prayer"))
+      .putExtra("label", o.optString("label"))
+      .putExtra("at", at)
+    MonitorLog.append(context, "PRAYER saran masjid ${o.optString("prayer")}")
+    showDue(context, src, true)
   }
 
   /**
@@ -158,7 +208,7 @@ internal object PrayerAlarm {
     val n = builder(context)
       .setSmallIcon(android.R.drawable.ic_popup_reminder)
       .setContentTitle("$label dicatat ${clock(doneAt)}")
-      .setContentText("Di mana dan bagaimana?")
+      .setContentText(if (LocationTracker.recentlyAtMosque(context, MOSQUE_FRESH_MS)) "Di mana dan bagaimana? Kamu terdeteksi di masjid." else "Di mana dan bagaimana?")
       .setContentIntent(openPi(context, src))
       .setAutoCancel(true)
       .addAction(Notification.Action.Builder(null, "Masjid · jamaah", opt(base + 2, "masjid", true)).build())
@@ -193,6 +243,8 @@ internal object PrayerAlarm {
   }
 
   fun cancel(context: Context, prayer: String) {
+    val pending = prefs(context).getString("pending", null)
+    if (pending != null && pending.contains("\"prayer\":\"$prayer\"")) clearPending(context)
     context.getSystemService(NotificationManager::class.java).cancel(notifId(prayer))
   }
 
@@ -207,6 +259,18 @@ class PrayerReceiver : BroadcastReceiver() {
       PrayerAlarm.ACTION_DUE -> {
         PrayerAlarm.showDue(context, intent)
         PrayerAlarm.scheduleNext(context)
+        // Satu titik lokasi saat waktu masuk; bila sudah di masjid, notifikasi diperbarui lewat onLocation.
+        LocationTracker.fixNow(context) {}
+      }
+      PrayerAlarm.ACTION_MOSQUE_QUICK -> {
+        val now = System.currentTimeMillis()
+        EventQueue.append(
+          context,
+          JSONObject().put("type", "prayer").put("day", day).put("prayer", prayer).put("at", now).put("place", "masjid").put("congregation", true),
+        )
+        Logged.addPrayer(context, day, prayer)
+        MonitorLog.append(context, "PRAYER $prayer masjid jamaah (satu ketukan) ${hm(now)}")
+        PrayerAlarm.cancel(context, prayer)
       }
       PrayerAlarm.ACTION_DONE -> {
         val now = System.currentTimeMillis()

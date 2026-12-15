@@ -169,3 +169,15 @@ describe('liveSession', () => {
     expect(dayTotals(day, withLive([], ongoing)).hiburanMin).toBe(98);
   });
 });
+
+describe('parseMonitorEvents · lokasi', () => {
+  it('titik lokasi valid dibaca, koordinat mustahil dibuang', () => {
+    const r = parseMonitorEvents([
+      JSON.stringify({ type: 'loc', at: 1000, lat: -6.2, lng: 106.8, acc: 25 }),
+      JSON.stringify({ type: 'loc', at: 2000, lat: 120, lng: 106.8, acc: 25 }),
+      JSON.stringify({ type: 'loc', at: 3000, lat: -6.2, lng: 106.8 }),
+    ]);
+    expect(r.locs).toEqual([{ at: 1000, lat: -6.2, lng: 106.8, acc: 25 }]);
+    expect(r.invalid).toBe(2);
+  });
+});

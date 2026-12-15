@@ -12,15 +12,20 @@
   <!-- Alarm tepat waktu untuk waktu shalat. USE_EXACT_ALARM (Android 13+) otomatis diberikan;
        perlu ditinjau ulang terhadap kebijakan Play Store di Fase 4. -->
   <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-  <!-- Lokasi kasar (~1 km) untuk jadwal shalat; lokasi presisi sengaja tidak diminta. -->
+  <!-- Lokasi kasar (~1 km) untuk jadwal shalat. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <!-- Lokasi & tempat (PRD §5.12, opsional): lokasi akurat + latar belakang, menumpang service pemantau
+       dengan tipe foreground service `location`. Hanya diminta dari Aturan → Lokasi & tempat. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
   <application>
     <service
       android:name="expo.modules.usagemonitor.MonitorService"
       android:exported="false"
-      android:foregroundServiceType="specialUse">
+      android:foregroundServiceType="specialUse|location">
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Memantau aplikasi pilihan pengguna dan memberi pengingat waktu layar" />

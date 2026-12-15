@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, IconButton, Screen, Text, TextArea, Tile, useToast } from '@/components/ui';
+import { WeekPlacesTile } from '@/components/WeekPlacesTile';
 import { saveReflection, useJournalsBetween, useReflection, useWeekData } from '@/db/journal';
 import { addDays, dayKey, formatDuration } from '@/lib/days';
 import { PRAYER_LABEL, PRAYERS } from '@/lib/prayer';
@@ -196,6 +197,8 @@ export default function Muhasabah() {
           ))}
         </View>
       </Tile>
+
+      <WeekPlacesTile start={start} prayersAtMosque={data.prayers.filter((p) => p.day >= start && p.day <= end && p.place === 'masjid').length} />
 
       {journals.length ? (
         <Tile wide>

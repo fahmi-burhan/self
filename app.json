@@ -18,11 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.fahmiburhan.self",
-      "blockedPermissions": [
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION"
-      ]
+      "package": "com.fahmiburhan.self"
     },
     "web": {
       "favicon": "./assets/images/favicon.png"

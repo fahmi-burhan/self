@@ -20,6 +20,17 @@ export type MonitorStatus = {
 
 export type SoundChannel = { id: string; name: string; sound: string; vibrate: boolean; enabled: boolean };
 
+export type LocationStatus = {
+  /** fitur Lokasi & tempat dinyalakan di Aturan */
+  enabled: boolean;
+  /** izin lokasi akurat */
+  fine: boolean;
+  /** izin "Izinkan sepanjang waktu" */
+  background: boolean;
+  /** pelacak sedang berjalan di service pemantau */
+  tracking: boolean;
+};
+
 export type MonitorRule = { package: string; label: string; mode: 'niat' | 'hiburan' | 'catat'; limitSec: number };
 
 type UsageMonitorNative = {
@@ -46,6 +57,13 @@ type UsageMonitorNative = {
   setDailyReminders(json: string): void;
   /** Lokasi kasar (~1 km); null bila izin belum ada atau tidak tersedia. */
   getCoarseLocation(): Promise<{ lat: number; lng: number; time: number } | null>;
+  /** Lokasi & tempat nyala/mati; service pemantau dimulai ulang. */
+  setLocationEnabled(on: boolean): void;
+  getLocationStatus(): LocationStatus;
+  /** json = JSON.stringify({kind, lat, lng, radius}[]) — untuk saran masjid di notifikasi shalat */
+  setPlaces(json: string): void;
+  /** Lokasi akurat sekarang (Android 11+); null bila izin belum ada atau gagal. */
+  getPreciseLocation(): Promise<{ lat: number; lng: number; acc: number; time: number } | null>;
   /** true bila berhasil (Android 13+ dan activity tersedia). */
   setRecentsPreviewHidden(hidden: boolean): boolean;
   hasNotificationAccess(): boolean;

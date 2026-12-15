@@ -7,7 +7,7 @@
  * - `day` = tanggal lokal "YYYY-MM-DD" untuk data per hari (shalat, jurnal)
  * - hapus = isi `deleted_at` (soft delete), bukan menghapus baris
  */
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const meta = {
   id: text('id').primaryKey(),
@@ -182,6 +182,48 @@ export const notifSample = sqliteTable('notif_sample', {
   body: text('body'),
   expiresAt: integer('expires_at').notNull(),
 });
+
+/**
+ * Tempat yang ditandai sendiri (M5a, PRD §5.12). Koordinat hanya di HP, tidak pernah ke server.
+ * `radius` dalam meter.
+ */
+export const place = sqliteTable('place', {
+  ...meta,
+  name: text('name').notNull(),
+  kind: text('kind', { enum: ['masjid', 'rumah', 'kerja', 'lain'] }).notNull(),
+  lat: real('lat').notNull(),
+  lng: real('lng').notNull(),
+  radius: integer('radius').notNull(),
+});
+
+/** Titik lokasi mentah dari pemantau (M5a). Disimpan 14 hari, lalu diringkas ke place_visit. */
+export const locationPoint = sqliteTable(
+  'location_point',
+  {
+    ...meta,
+    at: integer('at').notNull(),
+    lat: real('lat').notNull(),
+    lng: real('lng').notNull(),
+    /** akurasi dalam meter */
+    acc: real('acc').notNull(),
+  },
+  (t) => [uniqueIndex('location_point_at_idx').on(t.at)],
+);
+
+/** Persinggahan hari-hari yang titik mentahnya sudah dihapus (lebih dari 14 hari). */
+export const placeVisit = sqliteTable(
+  'place_visit',
+  {
+    ...meta,
+    /** kosong = tempat belum dinamai saat diringkas */
+    placeId: text('place_id'),
+    startAt: integer('start_at').notNull(),
+    endAt: integer('end_at').notNull(),
+    lat: real('lat').notNull(),
+    lng: real('lng').notNull(),
+  },
+  (t) => [uniqueIndex('place_visit_start_idx').on(t.startAt)],
+);
 
 export type Habit = typeof habit.$inferSelect;
 export type HabitLog = typeof habitLog.$inferSelect;

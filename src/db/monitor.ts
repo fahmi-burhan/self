@@ -17,6 +17,7 @@ import { getSetting, setSetting } from './data';
 import { importPrayerEvents, pushPrayerSchedule, refreshPlace } from './prayer';
 import { importNotifs, pruneExpiredSamples } from './finance';
 import { pushLoggedState } from './gaps';
+import { compactOldPoints, importLocations, pushPlaces } from './places';
 import { pushDailyReminders } from './journal';
 import { newRow } from './rows';
 import { ensureNightEstimates, importFasts, importScreens, importSleeps, pushReminders } from './sleep';
@@ -48,6 +49,7 @@ export function importMonitorEvents() {
   importSleeps(parsed.sleeps);
   importFasts(parsed.fasts);
   importNotifs(parsed.notifs);
+  importLocations(parsed.locs);
   return { sessions: parsed.sessions.length, intents: parsed.intents.length, gaps: parsed.gaps.length, prayers: parsed.prayers.length, invalid: parsed.invalid };
 }
 
@@ -119,6 +121,8 @@ export function useMonitorSync() {
       pushPrayerSchedule();
       pushReminders();
       pushDailyReminders();
+      pushPlaces();
+      compactOldPoints();
     } catch (e) {
       if (__DEV__) console.warn('[monitor] kirim aturan/jadwal gagal', e);
     }
