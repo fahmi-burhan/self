@@ -2,7 +2,6 @@ package expo.modules.usagemonitor
 
 import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -21,7 +20,7 @@ import org.json.JSONObject
  * Tombol: [Buka] ke layar terkait · [Tunda 1 jam] · [Lewati]
  */
 internal object DailyReminder {
-  private const val CH = "daily"
+  private const val CH = Channels.DAILY
   const val ACTION_DUE = "expo.modules.usagemonitor.DAILY_DUE"
   const val ACTION_SNOOZE = "expo.modules.usagemonitor.DAILY_SNOOZE"
   const val ACTION_SKIP = "expo.modules.usagemonitor.DAILY_SKIP"
@@ -95,10 +94,7 @@ internal object DailyReminder {
       MonitorLog.append(context, "GAP $day lengkap, tanpa pengingat")
       return
     } else null
-    if (Build.VERSION.SDK_INT >= 26) {
-      context.getSystemService(NotificationManager::class.java)
-        .createNotificationChannel(NotificationChannel(CH, "Jurnal dan muhasabah", NotificationManager.IMPORTANCE_DEFAULT))
-    }
+    Channels.ensureAll(context)
     val base = when (kind) {
       "muhasabah" -> 130
       "backup" -> 140

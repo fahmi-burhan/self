@@ -2,7 +2,6 @@ package expo.modules.usagemonitor
 
 import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -18,7 +17,7 @@ import org.json.JSONObject
  * "Besok Senin · puasa sunnah?" → [Niat puasa] [Tidak]
  */
 internal object Reminder {
-  private const val CH = "fasting"
+  private const val CH = Channels.FASTING
   private const val NOTIF_ID = 4301
   const val ACTION_DUE = "expo.modules.usagemonitor.FAST_DUE"
   const val ACTION_ANSWER = "expo.modules.usagemonitor.FAST_ANSWER"
@@ -54,10 +53,7 @@ internal object Reminder {
 
   @Suppress("DEPRECATION")
   fun show(context: Context, day: String, reason: String) {
-    if (Build.VERSION.SDK_INT >= 26) {
-      context.getSystemService(NotificationManager::class.java)
-        .createNotificationChannel(NotificationChannel(CH, "Pengingat puasa sunnah", NotificationManager.IMPORTANCE_DEFAULT))
-    }
+    Channels.ensureAll(context)
     fun answer(code: Int, choice: String): PendingIntent {
       val i = Intent(context, ReminderReceiver::class.java).setAction(ACTION_ANSWER).putExtra("day", day).putExtra("choice", choice)
       return PendingIntent.getBroadcast(context, code, i, FLAGS)

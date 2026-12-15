@@ -1,7 +1,6 @@
 package expo.modules.usagemonitor
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -12,8 +11,8 @@ internal object Notifs {
   const val STATUS_ID = 4101
   const val ALERT_ID = 4102
   const val ASK_ID = 4103
-  private const val CH_STATUS = "monitor_status"
-  private const val CH_ALERT = "monitor_alert"
+  private const val CH_STATUS = Channels.STATUS
+  private const val CH_ALERT = Channels.ALERT
 
   const val ACTION_INTENT = "expo.modules.usagemonitor.ACTION_INTENT"
   const val ACTION_SNOOZE = "expo.modules.usagemonitor.ACTION_SNOOZE"
@@ -24,12 +23,7 @@ internal object Notifs {
 
   private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
-  fun ensureChannels(context: Context) {
-    if (Build.VERSION.SDK_INT < 26) return
-    val nm = context.getSystemService(NotificationManager::class.java)
-    nm.createNotificationChannel(NotificationChannel(CH_STATUS, "Status pemantauan", NotificationManager.IMPORTANCE_LOW))
-    nm.createNotificationChannel(NotificationChannel(CH_ALERT, "Niat dan teguran", NotificationManager.IMPORTANCE_HIGH))
-  }
+  fun ensureChannels(context: Context) = Channels.ensureAll(context)
 
   @Suppress("DEPRECATION")
   private fun builder(context: Context, channel: String): Notification.Builder =

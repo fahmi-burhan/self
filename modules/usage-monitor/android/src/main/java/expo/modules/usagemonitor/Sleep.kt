@@ -1,7 +1,6 @@
 package expo.modules.usagemonitor
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -20,7 +19,7 @@ import java.util.Calendar
  * - tidur pagi = rentang mati ≥ 30 menit, mulai setelah Subuh dan sebelum 11.00
  */
 internal object SleepCheck {
-  private const val CH = "sleep"
+  private const val CH = Channels.SLEEP
   private const val NIGHT_ID = 4201
   private const val NAP_ID = 4202
   private const val KEEP_MS = 40 * 60 * 60_000L
@@ -117,10 +116,7 @@ internal object SleepCheck {
 
   @Suppress("DEPRECATION")
   private fun notify(context: Context, id: Int, start: Long, end: Long, kind: String, title: String) {
-    if (Build.VERSION.SDK_INT >= 26) {
-      context.getSystemService(NotificationManager::class.java)
-        .createNotificationChannel(NotificationChannel(CH, "Konfirmasi tidur", NotificationManager.IMPORTANCE_DEFAULT))
-    }
+    Channels.ensureAll(context)
     val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     val confirm = Intent(context, SleepReceiver::class.java)
       .setAction(ACTION_CONFIRM)

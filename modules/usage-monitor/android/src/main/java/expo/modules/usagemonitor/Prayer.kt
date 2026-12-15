@@ -2,7 +2,6 @@ package expo.modules.usagemonitor
 
 import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -26,7 +25,7 @@ import java.util.Locale
  * Setiap langkah menulis kejadian "prayer" ke antrean, jadi catatan tetap ada walau langkah kedua dilewati.
  */
 internal object PrayerAlarm {
-  private const val CH = "prayer"
+  private const val CH = Channels.PRAYER
   const val ACTION_DUE = "expo.modules.usagemonitor.PRAYER_DUE"
   const val ACTION_DONE = "expo.modules.usagemonitor.PRAYER_DONE"
   const val ACTION_PLACE = "expo.modules.usagemonitor.PRAYER_PLACE"
@@ -93,11 +92,7 @@ internal object PrayerAlarm {
     setAlarm(context, at, dueIntent(context, item, 300 + idx(item.getString("prayer"))))
   }
 
-  private fun ensureChannel(context: Context) {
-    if (Build.VERSION.SDK_INT < 26) return
-    context.getSystemService(NotificationManager::class.java)
-      .createNotificationChannel(NotificationChannel(CH, "Waktu shalat", NotificationManager.IMPORTANCE_HIGH))
-  }
+  private fun ensureChannel(context: Context) = Channels.ensureAll(context)
 
   @Suppress("DEPRECATION")
   private fun builder(context: Context): Notification.Builder =

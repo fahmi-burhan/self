@@ -18,6 +18,8 @@ export type MonitorStatus = {
   pausedAt: number;
 };
 
+export type SoundChannel = { id: string; name: string; sound: string; vibrate: boolean; enabled: boolean };
+
 export type MonitorRule = { package: string; label: string; mode: 'niat' | 'hiburan' | 'catat'; limitSec: number };
 
 type UsageMonitorNative = {
@@ -34,6 +36,10 @@ type UsageMonitorNative = {
   cancelPrayerNotification(prayer: string): void;
   /** json = JSON.stringify({[day]: {prayers: string[], sleep: boolean}}) — yang sudah tercatat, 3 hari terakhir */
   setLoggedState(json: string): void;
+  /** Kanal notifikasi yang berbunyi: nama, bunyi yang dipakai, getar. */
+  getSoundChannels(): SoundChannel[];
+  /** Buka pengaturan Android satu kanal (pilih bunyi bawaan dan getar). */
+  openChannelSettings(id: string): void;
   /** json = JSON.stringify({day, at, reason}[]) — pengingat puasa sunnah */
   setReminders(json: string, enabled: boolean): void;
   /** json = JSON.stringify({at, kind: 'jurnal'|'muhasabah', title, text, route}[]) */

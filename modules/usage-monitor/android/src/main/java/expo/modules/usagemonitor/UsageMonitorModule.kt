@@ -72,6 +72,12 @@ class UsageMonitorModule : Module() {
 
     Function("setLoggedState") { json: String -> Logged.setFromApp(context, json) }
 
+    /** Kanal notifikasi yang berbunyi, untuk Aturan → Suara & getar. */
+    Function("getSoundChannels") { Channels.list(context) }
+
+    /** Buka pengaturan Android satu kanal: pilih bunyi bawaan dan getar. */
+    Function("openChannelSettings") { id: String -> Channels.openSettings(context, id) }
+
     /** Pengingat puasa sunnah (JSON array {day, at, reason}). */
     Function("setReminders") { json: String, enabled: Boolean -> Reminder.setList(context, json, enabled) }
 

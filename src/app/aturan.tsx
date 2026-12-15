@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, Pressable, Switch, View } from 'react-native';
 
 import { useMonitorStatus } from '@/components/MonitorSync';
+import { SoundSettings } from '@/components/SoundSettings';
 import { Button, Chip, ChipRow, IconButton, Screen, Sheet, Text, Tile, useToast } from '@/components/ui';
 import { exportBackup, importBackup } from '@/db/backup';
 import { setSetting, updateAppRule, useAppRules, useHabits, useSetting } from '@/db/data';
@@ -343,6 +344,8 @@ export default function Aturan() {
           />
         </View>
       </Tile>
+
+      <SoundSettings />
 
       <Tile wide>
         <Text variant="kicker">Pengingat</Text>
